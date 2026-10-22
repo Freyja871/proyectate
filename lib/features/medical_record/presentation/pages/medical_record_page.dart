@@ -34,11 +34,9 @@ class MedicalRecordPage extends StatelessWidget {
 
   Future<void> _openAppointmentsFromDrawer(BuildContext context) async {
     Navigator.of(context).pop();
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => const AppointmentsPage(),
-      ),
-    );
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const AppointmentsPage()));
   }
 
   Future<void> _openNewConsultation(BuildContext context) async {
@@ -56,21 +54,18 @@ class MedicalRecordPage extends StatelessWidget {
       final patientId = selectedRecord.id;
       final organizationId = selectedRecord.organizationId;
       if (patientId == null || organizationId == null) {
-        throw Exception('No se pudo identificar el expediente para actualizarlo.');
+        throw Exception(
+          'No se pudo identificar el expediente para actualizarlo.',
+        );
       }
       final updatedRecord = await PatientRepository(
         Supabase.instance.client,
-      ).loadPatientRecord(
-        organizationId: organizationId,
-        patientId: patientId,
-      );
+      ).loadPatientRecord(organizationId: organizationId, patientId: patientId);
       if (!context.mounted) return;
       await Navigator.of(context).pushReplacement<void, void>(
         MaterialPageRoute<void>(
-          builder: (_) => MedicalRecordPage(
-            record: updatedRecord,
-            isNurse: isNurse,
-          ),
+          builder: (_) =>
+              MedicalRecordPage(record: updatedRecord, isNurse: isNurse),
         ),
       );
     } catch (error) {
@@ -113,17 +108,12 @@ class MedicalRecordPage extends StatelessWidget {
     try {
       final updatedRecord = await PatientRepository(
         Supabase.instance.client,
-      ).loadPatientRecord(
-        organizationId: organizationId,
-        patientId: patientId,
-      );
+      ).loadPatientRecord(organizationId: organizationId, patientId: patientId);
       if (!context.mounted) return;
       await Navigator.of(context).pushReplacement<void, void>(
         MaterialPageRoute<void>(
-          builder: (_) => MedicalRecordPage(
-            record: updatedRecord,
-            isNurse: true,
-          ),
+          builder: (_) =>
+              MedicalRecordPage(record: updatedRecord, isNurse: true),
         ),
       );
     } catch (error) {
@@ -147,9 +137,11 @@ class MedicalRecordPage extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(isNurse
-            ? 'CRIPH · Expediente (solo lectura)'
-            : 'CRIPH · Expediente clínico'),
+        title: Text(
+          isNurse
+              ? 'CRIPH · Expediente (solo lectura)'
+              : 'CRIPH · Expediente clínico',
+        ),
         actions: [
           if (selectedRecord != null)
             IconButton(
@@ -162,6 +154,7 @@ class MedicalRecordPage extends StatelessWidget {
         ],
       ),
       drawer: MedicalDrawer(
+        isNurse: isNurse,
         email: currentUser?.email ?? '',
         onSearchPatient: () => _openSearchFromDrawer(context),
         onOpenAppointments: () => _openAppointmentsFromDrawer(context),
@@ -223,10 +216,14 @@ class MedicalRecordPage extends StatelessWidget {
               onPressed: isNurse
                   ? () => _registerVitals(context)
                   : () => _openNewConsultation(context),
-              icon: Icon(isNurse ? Icons.monitor_heart_outlined : Icons.post_add),
-              label: Text(isNurse
-                  ? 'Registrar signos vitales'
-                  : 'PANEL 3 · Nueva consulta'),
+              icon: Icon(
+                isNurse ? Icons.monitor_heart_outlined : Icons.post_add,
+              ),
+              label: Text(
+                isNurse
+                    ? 'Registrar signos vitales'
+                    : 'PANEL 3 · Nueva consulta',
+              ),
             ),
     );
   }

@@ -1,17 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../auth/data/nfc_access_controller.dart';
+import '../../../auth/presentation/nfc_access_page.dart';
 
 //menu lateral
 class MedicalDrawer extends StatelessWidget {
   final String email;
   final VoidCallback onSearchPatient;
   final VoidCallback onOpenAppointments;
+  final bool isNurse;
 
   const MedicalDrawer({
     super.key,
     required this.email,
     required this.onSearchPatient,
     required this.onOpenAppointments,
+    this.isNurse = false,
   });
 
   @override
@@ -55,11 +59,31 @@ class MedicalDrawer extends StatelessWidget {
             title: Text('Nuevo expediente'),
             subtitle: Text('Disponible para recepción / administración'),
           ),
-          const ListTile(
-            leading: Icon(Icons.settings_outlined),
-            title: Text('Configuración'),
-            subtitle: Text('Pendiente de implementar'),
-          ),
+          if (!isNurse && NfcAccessController.supported) ...[
+            ListTile(
+              leading: const Icon(Icons.nfc),
+              title: const Text('Acceso con tarjeta NFC'),
+              onTap: () {
+                final navigator = Navigator.of(context);
+                navigator.pop();
+                navigator.push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const NfcAccessPage(),
+                  ),
+                );
+              },
+            ),
+            if (NfcAccessController.instance.canLock)
+              ListTile(
+                leading: const Icon(Icons.lock_outline),
+                title: const Text('Bloquear acceso'),
+                subtitle: const Text('Volver a entrar con la tarjeta'),
+                onTap: () {
+                  Navigator.of(context).popUntil((route) => route.isFirst);
+                  NfcAccessController.instance.lock();
+                },
+              ),
+          ],
           ListTile(
             leading: const Icon(Icons.logout),
             title: const Text('Cerrar sesión'),
