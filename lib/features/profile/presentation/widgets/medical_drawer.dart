@@ -1,17 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../../core/theme/criph_theme.dart';
+import '../../../auth/data/nfc_access_controller.dart';
+import '../../../auth/presentation/nfc_access_page.dart';
+import '../../../medical_record/data/personal_workspace_storage.dart';
+
 //menu lateral
 class MedicalDrawer extends StatelessWidget {
   final String email;
   final VoidCallback onSearchPatient;
   final VoidCallback onOpenAppointments;
+  final VoidCallback onOpenPersonalNotes;
+  final bool isNurse;
 
   const MedicalDrawer({
     super.key,
     required this.email,
     required this.onSearchPatient,
     required this.onOpenAppointments,
+    required this.onOpenPersonalNotes,
+    this.isNurse = false,
   });
 
   @override
@@ -55,10 +64,48 @@ class MedicalDrawer extends StatelessWidget {
             title: Text('Nuevo expediente'),
             subtitle: Text('Disponible para recepción / administración'),
           ),
-          const ListTile(
-            leading: Icon(Icons.settings_outlined),
-            title: Text('Configuración'),
-            subtitle: Text('Pendiente de implementar'),
+          if (!isNurse && NfcAccessController.supported) ...[
+            ListTile(
+              leading: const Icon(Icons.nfc),
+              title: const Text('Acceso con tarjeta NFC'),
+              onTap: () {
+                final navigator = Navigator.of(context);
+                navigator.pop();
+                navigator.push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const NfcAccessPage(),
+                  ),
+                );
+              },
+            ),
+            if (NfcAccessController.instance.canLock)
+              ListTile(
+                leading: const Icon(Icons.lock_outline),
+                title: const Text('Bloquear acceso'),
+                subtitle: const Text('Volver a entrar con la tarjeta'),
+                onTap: () {
+                  Navigator.of(context).popUntil((route) => route.isFirst);
+                  NfcAccessController.instance.lock();
+                },
+              ),
+          ],
+          ListTile(
+            leading: const Icon(Icons.note_alt_outlined),
+            title: const Text('Notas personales'),
+            subtitle: const Text('Abrir tus notas guardadas en este dispositivo'),
+            onTap: () {
+              Navigator.of(context).pop();
+              onOpenPersonalNotes();
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.tune),
+            title: const Text('Apariencia'),
+            subtitle: const Text('Tema y accesibilidad de color'),
+            onTap: () {
+              Navigator.of(context).pop();
+              showCriphAppearanceSettings(context);
+            },
           ),
           ListTile(
             leading: const Icon(Icons.logout),
@@ -71,6 +118,8 @@ class MedicalDrawer extends StatelessWidget {
               // AuthGate then displays LoginPage when signOut emits its event.
               navigator.popUntil((route) => route.isFirst);
               try {
+                // Se borra el historial reciente, pero se conservan las notas.
+                await PersonalWorkspaceStorage.clearRecentPatients();
                 await Supabase.instance.client.auth.signOut();
               } catch (error) {
                 if (messenger.mounted) {

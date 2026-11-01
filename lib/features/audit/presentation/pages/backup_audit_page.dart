@@ -5,8 +5,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../../core/theme/criph_theme.dart';
 import '../../../admin/presentation/widgets/admin_options_menu.dart';
 import '../../../admin/presentation/pages/patient_management_page.dart';
+import '../../../medical_record/data/personal_workspace_storage.dart';
 import '../../../medical_record/data/patient_repository.dart';
 import '../../../medical_record/presentation/services/prescription_file_system.dart'
     as file_system;
@@ -239,8 +241,12 @@ class _BackupAuditPageState extends State<BackupAuditPage> {
                     builder: (_) => const PatientManagementPage(),
                   ),
                 );
+              } else if (destination == AdminDestination.appearance) {
+                await showCriphAppearanceSettings(context);
               } else if (destination == AdminDestination.signOut) {
                 try {
+                  // Se borra el historial reciente, pero se conservan las notas.
+                  await PersonalWorkspaceStorage.clearRecentPatients();
                   await Supabase.instance.client.auth.signOut();
                 } catch (error) {
                   if (mounted) {
@@ -394,6 +400,7 @@ class _BackupAuditPageState extends State<BackupAuditPage> {
     'INSERT' => Icons.add_circle_outline,
     'UPDATE' => Icons.edit_outlined,
     'DELETE' => Icons.delete_outline,
+    'SELECT' => Icons.visibility_outlined,
     _ => Icons.history,
   };
 
@@ -401,6 +408,7 @@ class _BackupAuditPageState extends State<BackupAuditPage> {
     'INSERT' => 'Creación',
     'UPDATE' => 'Modificación',
     'DELETE' => 'Eliminación',
+    'SELECT' => 'Consulta de historial',
     _ => action,
   };
 

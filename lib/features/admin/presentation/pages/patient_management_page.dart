@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../../core/theme/criph_theme.dart';
 import '../../../audit/presentation/pages/backup_audit_page.dart';
+import '../../../medical_record/data/personal_workspace_storage.dart';
 import '../../data/admin_patient_repository.dart';
 import '../widgets/admin_options_menu.dart';
 
@@ -112,7 +114,11 @@ class _PatientManagementPageState extends State<PatientManagementPage> {
             onSelected: (destination) async {
               if (destination == AdminDestination.backups) {
                 await _openBackups();
+              } else if (destination == AdminDestination.appearance) {
+                await showCriphAppearanceSettings(context);
               } else if (destination == AdminDestination.signOut) {
+                // Se borra el historial reciente, pero se conservan las notas.
+                await PersonalWorkspaceStorage.clearRecentPatients();
                 await Supabase.instance.client.auth.signOut();
               }
             },
@@ -459,8 +465,9 @@ class _PatientPanel1FormPageState extends State<PatientPanel1FormPage> {
                         ),
                         validator: (value) {
                           final normalized = value?.trim() ?? '';
-                          if (normalized.length != 18)
+                          if (normalized.length != 18) {
                             return 'La CURP debe tener 18 caracteres.';
+                          }
                           return null;
                         },
                       ),

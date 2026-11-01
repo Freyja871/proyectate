@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../medical_record/data/patient_repository.dart';
+import '../../../medical_record/data/personal_workspace_storage.dart';
 import '../../../medical_record/models/patient_record.dart';
 
 class NurseVitalsPage extends StatefulWidget {
@@ -100,7 +101,11 @@ class _NurseVitalsPageState extends State<NurseVitalsPage> {
         actions: [
           IconButton(
             tooltip: 'Cerrar sesión',
-            onPressed: () => Supabase.instance.client.auth.signOut(),
+            onPressed: () async {
+              // Se borra el historial reciente, pero se conservan las notas.
+              await PersonalWorkspaceStorage.clearRecentPatients();
+              await Supabase.instance.client.auth.signOut();
+            },
             icon: const Icon(Icons.logout),
           ),
         ],

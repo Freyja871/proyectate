@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../../core/theme/criph_theme.dart';
 import '../../data/appointment_repository.dart';
 
 class AppointmentsPage extends StatefulWidget {
@@ -479,7 +480,11 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
 
   Widget _appointmentCard(AppointmentRecord appointment) {
     final theme = Theme.of(context);
-    final statusColor = _statusColor(appointment.status);
+    final statusColor = CriphTheme.appointmentStatusColor(
+      appointment.status,
+      colorBlindMode: CriphThemeController.instance.colorBlindMode,
+      brightness: theme.brightness,
+    );
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
@@ -490,7 +495,9 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
             Row(
               children: [
                 CircleAvatar(
-                  backgroundColor: _statusBackground(appointment.status),
+                  backgroundColor: statusColor.withValues(
+                    alpha: theme.brightness == Brightness.dark ? 0.2 : 0.12,
+                  ),
                   child: Icon(
                     Icons.event_available_outlined,
                     color: statusColor,
@@ -596,6 +603,7 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
   bool _searching = false;
   bool _saving = false;
   int _searchGeneration = 0;
+  bool _invalidSearch = false;
 
   @override
   void initState() {
@@ -630,6 +638,23 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
 
   Future<void> _searchPatients(String value) async {
     final generation = ++_searchGeneration;
+    if (!RegExp(r'^[A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ\s]*$').hasMatch(value)) {
+      final shouldShowMessage = !_invalidSearch;
+      setState(() {
+        _selectedPatient = null;
+        _matches = [];
+        _searching = false;
+        _invalidSearch = true;
+      });
+      if (shouldShowMessage) {
+        widget.onValidationMessage(
+          'Favor de ingresar nombres o CURPs válidos, por favor.',
+        );
+      }
+      return;
+    }
+
+    _invalidSearch = false;
     setState(() {
       _selectedPatient = null;
       _matches = [];
@@ -765,6 +790,9 @@ class _AppointmentFormDialogState extends State<_AppointmentFormDialog> {
                 decoration: InputDecoration(
                   labelText: 'Buscar paciente por CURP o nombre',
                   prefixIcon: const Icon(Icons.search),
+                  errorText: _invalidSearch
+                      ? 'Favor de ingresar nombres o CURPs válidos, por favor.'
+                      : null,
                   suffixIcon: _searching
                       ? const Padding(
                           padding: EdgeInsets.all(12),
@@ -905,11 +933,17 @@ class _AppointmentStatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = _statusColor(status);
+    final colorBlindMode = CriphThemeController.instance.colorBlindMode;
+    final brightness = Theme.of(context).brightness;
+    final color = CriphTheme.appointmentStatusColor(
+      status,
+      colorBlindMode: colorBlindMode,
+      brightness: brightness,
+    );
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: _statusBackground(status),
+        color: color.withValues(alpha: brightness == Brightness.dark ? 0.2 : 0.12),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
@@ -930,24 +964,6 @@ class _AppointmentStatusBadge extends StatelessWidget {
     );
   }
 }
-
-Color _statusColor(String status) => switch (status) {
-  'programada' => const Color(0xFF1565C0),
-  'confirmada' => const Color(0xFF6A1B9A),
-  'atendida' => const Color(0xFF2E7D32),
-  'cancelada' => const Color(0xFFC62828),
-  'no_asistio' => const Color(0xFFEF6C00),
-  _ => const Color(0xFF455A64),
-};
-
-Color _statusBackground(String status) => switch (status) {
-  'programada' => const Color(0xFFE3F2FD),
-  'confirmada' => const Color(0xFFF3E5F5),
-  'atendida' => const Color(0xFFE8F5E9),
-  'cancelada' => const Color(0xFFFFEBEE),
-  'no_asistio' => const Color(0xFFFFF3E0),
-  _ => const Color(0xFFECEFF1),
-};
 
 const _statuses = [
   'programada',

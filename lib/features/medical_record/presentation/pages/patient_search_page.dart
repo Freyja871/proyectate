@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../data/patient_repository.dart';
+import '../../data/personal_workspace_storage.dart';
 import 'medical_record_page.dart';
 
 class PatientSearchPage extends StatefulWidget {
@@ -83,6 +84,22 @@ class _PatientSearchPageState extends State<PatientSearchPage> {
         organizationId: await _organizationId,
         patientId: id,
       );
+      if (!mounted) return;
+      final organizationId = record.organizationId;
+      if (widget.isNurse && organizationId != null) {
+        await PersonalWorkspaceStorage.rememberPatient(
+          id: id,
+          organizationId: organizationId,
+          name: record.name,
+        );
+        await Supabase.instance.client.rpc(
+          'registrar_acceso_expediente',
+          params: {
+            'p_organizacion_id': organizationId,
+            'p_paciente_id': id,
+          },
+        );
+      }
       if (!mounted) return;
       await Navigator.of(context).push(
         MaterialPageRoute<void>(

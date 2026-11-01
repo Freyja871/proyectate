@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-enum AdminDestination { patients, backups, signOut }
+enum AdminDestination { patients, backups, appearance, signOut }
 
 class AdminOptionsMenu extends StatelessWidget {
   final AdminDestination current;
@@ -33,6 +33,14 @@ class AdminOptionsMenu extends StatelessWidget {
             icon: Icons.backup_outlined,
             label: 'Respaldos y cambios',
             selected: current == AdminDestination.backups,
+          ),
+        ),
+        const PopupMenuItem(
+          value: AdminDestination.appearance,
+          child: _MenuItem(
+            icon: Icons.tune,
+            label: 'Apariencia',
+            selected: false,
           ),
         ),
         const PopupMenuDivider(),

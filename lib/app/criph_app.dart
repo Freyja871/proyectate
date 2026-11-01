@@ -8,11 +8,25 @@ class CriphApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'CRIPH',
-      debugShowCheckedModeBanner: false,
-      theme: CriphTheme.light,
-      home: const AuthGate(),
+    final appearance = CriphThemeController.instance;
+    return AnimatedBuilder(
+      animation: appearance,
+      builder: (context, _) => MaterialApp(
+        title: 'CRIPH',
+        debugShowCheckedModeBanner: false,
+        theme: CriphTheme.forRole(
+          role: appearance.role,
+          brightness: Brightness.light,
+          colorBlindMode: appearance.colorBlindMode,
+        ),
+        darkTheme: CriphTheme.forRole(
+          role: appearance.role,
+          brightness: Brightness.dark,
+          colorBlindMode: appearance.colorBlindMode,
+        ),
+        themeMode: appearance.themeMode,
+        home: const AuthGate(),
+      ),
     );
   }
 }
