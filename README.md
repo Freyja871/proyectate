@@ -20,27 +20,40 @@ Sistema de gestión clínica y portal del paciente. Las tres aplicaciones compar
 
 Necesitas Flutter y el SDK de Android para los APK. Para Windows necesitas Visual Studio con la carga de trabajo **Desarrollo para el escritorio con C++**.
 
-Desde la raíz del repositorio, ejecuta:
+### Preparar el proyecto
+
+Desde la raíz del repositorio, entra en el proyecto Flutter e instala sus dependencias.
 
 ```powershell
 cd apps/criph
 flutter pub get
 ```
 
-Ejecuta el comando de la aplicación que quieras generar:
+Desde `apps/criph`, ejecuta el comando de la aplicación que quieras generar.
+
+### CRIPH Pacientes · APK para Android
 
 ```powershell
-# CRIPH Pacientes
 flutter build apk --flavor patient --target lib/main_patient.dart --release --no-tree-shake-icons
+```
 
-# CRIPH Profesional
+**Archivo generado** `build/app/outputs/flutter-apk/app-patient-release.apk`
+
+### CRIPH Profesional · APK para Android
+
+```powershell
 flutter build apk --flavor professional --target lib/main_staff.dart --release --no-tree-shake-icons
+```
 
-# CRIPH Escritorio
+**Archivo generado** `build/app/outputs/flutter-apk/app-professional-release.apk`
+
+### CRIPH Escritorio · Aplicación para Windows
+
+```powershell
 flutter build windows --target lib/main.dart --release --no-tree-shake-icons
 ```
 
-Los APK quedan en `apps/criph/build/app/outputs/flutter-apk/` y la compilación de Windows x64 en `apps/criph/build/windows/x64/runner/Release/`. Conserva el ejecutable de Windows junto con la carpeta `data` y las DLL de la compilación.
+**Carpeta generada** `build/windows/x64/runner/Release/`. Conserva el ejecutable junto con la carpeta `data` y las DLL de la compilación.
 
 ## Conexión a Supabase
 
