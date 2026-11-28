@@ -49,6 +49,8 @@ flutter build apk --flavor professional --target lib/main_staff.dart --release -
 
 ### CRIPH Escritorio · Aplicación para Windows
 
+La versión de Windows reúne el portal de pacientes y las funciones del personal en una sola aplicación. En la pantalla de inicio puedes elegir entre **Paciente** y **Personal**. En Android, esos accesos se distribuyen en dos APK independientes: **CRIPH Pacientes** para pacientes y **CRIPH Profesional** para administración, medicina y enfermería.
+
 ```powershell
 flutter build windows --target lib/main.dart --release --no-tree-shake-icons
 ```
