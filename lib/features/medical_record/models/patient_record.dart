@@ -71,7 +71,7 @@ class VitalSigns {
 
   String get bloodPressure {
     if (systolic == null || diastolic == null) return 'Sin registro';
-    return '$systolic/$diastolic';
+    return '$systolic/$diastolic mmHg';
   }
 }
 

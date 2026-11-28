@@ -1,55 +1,34 @@
+import '../../../../core/widgets/full_width_scroll.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../audit/presentation/pages/backup_audit_page.dart';
 import '../../data/admin_patient_repository.dart';
+import '../../../medical_record/models/biological_sex.dart';
 import '../widgets/admin_options_menu.dart';
+import 'patient_invitation_page.dart';
+import 'staff_registration_page.dart';
+import '../../data/staff_registration_repository.dart';
+import '../widgets/admin_profile_picker.dart';
+import 'admin_nfc_replacement_page.dart';
+import 'portal_service_settings_page.dart';
+
+import '../widgets/admin_profile_directory.dart';
 
 class PatientManagementPage extends StatefulWidget {
   const PatientManagementPage({super.key});
-
   @override
   State<PatientManagementPage> createState() => _PatientManagementPageState();
 }
 
 class _PatientManagementPageState extends State<PatientManagementPage> {
-  final _searchController = TextEditingController();
   final _repository = AdminPatientRepository(Supabase.instance.client);
-  late Future<List<Map<String, dynamic>>> _patientsFuture;
-  late Future<String> _organizationFuture;
-  bool _searching = false;
-
+  final _directoryKey = GlobalKey<AdminProfileDirectoryState>();
+  late final Future<String> _organizationFuture;
   @override
   void initState() {
     super.initState();
     _organizationFuture = _repository.getOrganizationId();
-    _patientsFuture = _loadPatients();
-  }
-
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
-  }
-
-  Future<List<Map<String, dynamic>>> _loadPatients() async =>
-      _repository.listPatients(
-        organizationId: await _organizationFuture,
-        query: _searchController.text,
-      );
-
-  Future<void> _search() async {
-    setState(() {
-      _searching = true;
-      _patientsFuture = _loadPatients();
-    });
-    try {
-      await _patientsFuture;
-    } catch (error) {
-      if (mounted) _showError(error);
-    } finally {
-      if (mounted) setState(() => _searching = false);
-    }
   }
 
   Future<void> _openForm({String? patientId}) async {
@@ -62,7 +41,11 @@ class _PatientManagementPageState extends State<PatientManagementPage> {
       ),
     );
     if (saved == true && mounted) {
-      setState(() => _patientsFuture = _loadPatients());
+      if (patientId == null) {
+        _directoryKey.currentState?.showRole('paciente');
+      } else {
+        _directoryKey.currentState?.refresh();
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -75,10 +58,83 @@ class _PatientManagementPageState extends State<PatientManagementPage> {
     }
   }
 
+  Future<void> _openAddProfile() async {
+    final profile = await showDialog<AdminProfile>(
+      context: context,
+      builder: (_) => const AdminProfilePicker(),
+    );
+    if (!mounted || profile == null) return;
+    if (profile == AdminProfile.patient) {
+      await _openForm();
+      return;
+    }
+    try {
+      final organization = await _organizationFuture;
+      if (!mounted) return;
+      final saved = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(
+          builder: (_) => StaffRegistrationPage(
+            organizationId: organization,
+            role: profile == AdminProfile.doctor
+                ? StaffRegistrationRole.doctor
+                : StaffRegistrationRole.nursing,
+          ),
+        ),
+      );
+      if (saved == true && mounted) {
+        _directoryKey.currentState?.showRole(
+          profile == AdminProfile.doctor ? 'medico' : 'enfermeria',
+        );
+      }
+    } catch (error) {
+      if (mounted) _showError(error);
+    }
+  }
+
   Future<void> _openBackups() async {
     await Navigator.of(
       context,
     ).push(MaterialPageRoute<void>(builder: (_) => const BackupAuditPage()));
+  }
+
+  Future<void> _openPortalAccess(Map<String, dynamic> patient) async {
+    try {
+      final organizationId = await _organizationFuture;
+      if (!mounted) return;
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => PatientInvitationPage(
+            organizationId: organizationId,
+            patientId: patient['id'] as String,
+            patientName:
+                '${patient['nombre'] ?? ''} ${patient['apellidos'] ?? ''}'
+                    .trim(),
+          ),
+        ),
+      );
+      if (mounted) _directoryKey.currentState?.refresh();
+    } catch (error) {
+      if (mounted) _showError(error);
+    }
+  }
+
+  Future<void> _replaceNfc(Map<String, dynamic> patient) async {
+    try {
+      final organization = await _organizationFuture;
+      if (!mounted) return;
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => AdminNfcReplacementPage(
+            organizationId: organization,
+            patientId: patient['id'] as String,
+            patientName:
+                '${patient['nombre'] ?? ''} ${patient['apellidos'] ?? ''}',
+          ),
+        ),
+      );
+    } catch (error) {
+      if (mounted) _showError(error);
+    }
   }
 
   void _showError(Object error) {
@@ -102,140 +158,53 @@ class _PatientManagementPageState extends State<PatientManagementPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Administración de pacientes'),
-        actions: [
-          AdminOptionsMenu(
-            current: AdminDestination.patients,
-            onSelected: (destination) async {
-              if (destination == AdminDestination.backups) {
-                await _openBackups();
-              } else if (destination == AdminDestination.signOut) {
-                await Supabase.instance.client.auth.signOut();
-              }
-            },
-          ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _openForm(),
-        icon: const Icon(Icons.person_add_alt_1),
-        label: const Text('Registrar paciente'),
-      ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1050),
-          child: ListView(
-            padding: const EdgeInsets.all(20),
-            children: [
-              Card(
-                color: Theme.of(context).colorScheme.primaryContainer,
-                child: const ListTile(
-                  leading: Icon(Icons.admin_panel_settings_outlined),
-                  title: Text('Datos de identificación del paciente'),
-                  subtitle: Text(
-                    'Solo administración puede registrar o modificar estos datos. '
-                    'Médicos y enfermería los consultan desde el expediente.',
-                  ),
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: const Text('Administración de usuarios'),
+      actions: [
+        IconButton(
+          tooltip: 'Información para pacientes',
+          icon: const Icon(Icons.support_agent_outlined),
+          onPressed: () async {
+            try {
+              final org = await _organizationFuture;
+              if (!context.mounted) return;
+              await Navigator.of(context).push<void>(
+                MaterialPageRoute(
+                  builder: (_) =>
+                      PortalServiceSettingsPage(organizationId: org),
                 ),
-              ),
-              const SizedBox(height: 18),
-              TextField(
-                controller: _searchController,
-                textInputAction: TextInputAction.search,
-                onSubmitted: (_) => _search(),
-                decoration: InputDecoration(
-                  labelText: 'Buscar paciente por CURP o nombre',
-                  prefixIcon: const Icon(Icons.search),
-                  suffixIcon: IconButton(
-                    tooltip: 'Buscar',
-                    onPressed: _searching ? null : _search,
-                    icon: _searching
-                        ? const SizedBox.square(
-                            dimension: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.arrow_forward),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              FutureBuilder<List<Map<String, dynamic>>>(
-                future: _patientsFuture,
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Padding(
-                      padding: EdgeInsets.all(40),
-                      child: Center(child: CircularProgressIndicator()),
-                    );
-                  }
-                  if (snapshot.hasError) {
-                    return Card(
-                      child: ListTile(
-                        leading: const Icon(Icons.error_outline),
-                        title: const Text(
-                          'No se pudieron cargar los pacientes.',
-                        ),
-                        subtitle: Text(_friendlyError(snapshot.error!)),
-                        trailing: IconButton(
-                          onPressed: () =>
-                              setState(() => _patientsFuture = _loadPatients()),
-                          icon: const Icon(Icons.refresh),
-                        ),
-                      ),
-                    );
-                  }
-                  final patients = snapshot.data ?? const [];
-                  if (patients.isEmpty) {
-                    return Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Text(
-                          _searchController.text.trim().length >= 2
-                              ? 'No se encontraron pacientes activos.'
-                              : 'Todavía no hay pacientes registrados. Usa “Registrar paciente” para dar de alta el primero.',
-                        ),
-                      ),
-                    );
-                  }
-                  return Column(
-                    children: patients.map((patient) {
-                      final name =
-                          '${patient['nombre'] ?? ''} ${patient['apellidos'] ?? ''}'
-                              .trim();
-                      final birthDate = patient['fecha_nacimiento']?.toString();
-                      return Card(
-                        child: ListTile(
-                          leading: const CircleAvatar(
-                            child: Icon(Icons.person_outline),
-                          ),
-                          title: Text(name),
-                          subtitle: Text(
-                            [
-                              'CURP: ${patient['curp'] ?? 'Sin dato'}',
-                              if (birthDate != null) 'Nacimiento: $birthDate',
-                              if (patient['tipo_sangre'] != null)
-                                'Sangre: ${patient['tipo_sangre']}',
-                            ].join(' · '),
-                          ),
-                          trailing: const Icon(Icons.edit_outlined),
-                          onTap: () =>
-                              _openForm(patientId: patient['id'] as String),
-                        ),
-                      );
-                    }).toList(),
-                  );
-                },
-              ),
-              const SizedBox(height: 88),
-            ],
-          ),
+              );
+            } catch (error) {
+              if (mounted) _showError(error);
+            }
+          },
         ),
-      ),
-    );
-  }
+        AdminOptionsMenu(
+          current: AdminDestination.patients,
+          onSelected: (destination) async {
+            if (destination == AdminDestination.backups) {
+              await _openBackups();
+            } else if (destination == AdminDestination.signOut) {
+              await Supabase.instance.client.auth.signOut();
+            }
+          },
+        ),
+      ],
+    ),
+    floatingActionButton: FloatingActionButton.extended(
+      onPressed: _openAddProfile,
+      icon: const Icon(Icons.person_add_alt_1),
+      label: const Text('Agregar'),
+    ),
+    body: AdminProfileDirectory(
+      key: _directoryKey,
+      organization: _organizationFuture,
+      onEditPatient: (profile) => _openForm(patientId: profile.patientId),
+      onPatientAccess: (profile) => _openPortalAccess(profile.asPatient()),
+      onReplaceNfc: (profile) => _replaceNfc(profile.asPatient()),
+    ),
+  );
 }
 
 class PatientPanel1FormPage extends StatefulWidget {
@@ -255,6 +224,7 @@ class PatientPanel1FormPage extends StatefulWidget {
 class _PatientPanel1FormPageState extends State<PatientPanel1FormPage> {
   final _formKey = GlobalKey<FormState>();
   final _curp = TextEditingController();
+  final _contactEmail = TextEditingController();
   final _name = TextEditingController();
   final _surnames = TextEditingController();
   final _allergies = TextEditingController();
@@ -265,15 +235,9 @@ class _PatientPanel1FormPageState extends State<PatientPanel1FormPage> {
   bool _loading = false;
   bool _saving = false;
   DateTime? _birthDate;
-  String? _biologicalSex;
+  BiologicalSex? _biologicalSex;
   String? _bloodType;
 
-  static const _sexOptions = [
-    'Femenino',
-    'Masculino',
-    'Intersexual',
-    'No especificado',
-  ];
   static const _bloodTypeOptions = [
     'A+',
     'A-',
@@ -294,6 +258,7 @@ class _PatientPanel1FormPageState extends State<PatientPanel1FormPage> {
   @override
   void dispose() {
     _curp.dispose();
+    _contactEmail.dispose();
     _name.dispose();
     _surnames.dispose();
     _allergies.dispose();
@@ -312,6 +277,7 @@ class _PatientPanel1FormPageState extends State<PatientPanel1FormPage> {
       );
       if (!mounted) return;
       _curp.text = data.curp;
+      _contactEmail.text = data.contactEmail ?? "";
       _name.text = data.name;
       _surnames.text = data.surnames;
       _allergies.text = data.allergies.join('\n');
@@ -320,9 +286,7 @@ class _PatientPanel1FormPageState extends State<PatientPanel1FormPage> {
       _emergencyPhone.text = data.emergencyPhone;
       setState(() {
         _birthDate = data.birthDate;
-        _biologicalSex = _sexOptions.contains(data.biologicalSex)
-            ? data.biologicalSex
-            : (data.biologicalSex == null ? null : 'No especificado');
+        _biologicalSex = BiologicalSex.fromValue(data.biologicalSex);
         _bloodType = _bloodTypeOptions.contains(data.bloodType)
             ? data.bloodType
             : null;
@@ -371,7 +335,8 @@ class _PatientPanel1FormPageState extends State<PatientPanel1FormPage> {
         name: _name.text,
         surnames: _surnames.text,
         birthDate: _birthDate,
-        biologicalSex: _biologicalSex,
+        biologicalSex: _biologicalSex?.code,
+        contactEmail: _contactEmail.text,
         bloodType: _bloodType,
         allergies: _allergies.text
             .split(RegExp(r'[\n,;]+'))
@@ -416,170 +381,177 @@ class _PatientPanel1FormPageState extends State<PatientPanel1FormPage> {
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 850),
-                child: Form(
-                  key: _formKey,
-                  child: ListView(
-                    padding: const EdgeInsets.all(20),
-                    children: [
-                      Text(
-                        'Datos personales',
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      const SizedBox(height: 16),
-                      TextFormField(
-                        controller: _name,
-                        textCapitalization: TextCapitalization.words,
-                        decoration: const InputDecoration(
-                          labelText: 'Nombre(s)',
-                          prefixIcon: Icon(Icons.person_outline),
-                        ),
-                        validator: _required,
-                      ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: _surnames,
-                        textCapitalization: TextCapitalization.words,
-                        decoration: const InputDecoration(
-                          labelText: 'Apellidos',
-                          prefixIcon: Icon(Icons.person_outline),
-                        ),
-                        validator: _required,
-                      ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: _curp,
-                        textCapitalization: TextCapitalization.characters,
-                        maxLength: 18,
-                        decoration: const InputDecoration(
-                          labelText: 'CURP',
-                          prefixIcon: Icon(Icons.badge_outlined),
-                        ),
-                        validator: (value) {
-                          final normalized = value?.trim() ?? '';
-                          if (normalized.length != 18)
-                            return 'La CURP debe tener 18 caracteres.';
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 8),
-                      OutlinedButton.icon(
-                        onPressed: _selectBirthDate,
-                        icon: const Icon(Icons.calendar_month_outlined),
-                        label: Text(
-                          _birthDate == null
-                              ? 'Fecha de nacimiento'
-                              : 'Nacimiento: ${_formatDate(_birthDate!)}',
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      DropdownButtonFormField<String>(
-                        initialValue: _biologicalSex,
-                        decoration: const InputDecoration(
-                          labelText: 'Sexo biológico',
-                        ),
-                        items: _sexOptions
-                            .map(
-                              (value) => DropdownMenuItem(
-                                value: value,
-                                child: Text(value),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (value) =>
-                            setState(() => _biologicalSex = value),
-                      ),
-                      const SizedBox(height: 12),
-                      DropdownButtonFormField<String>(
-                        initialValue: _bloodType,
-                        decoration: const InputDecoration(
-                          labelText: 'Tipo de sangre',
-                        ),
-                        items: [
-                          const DropdownMenuItem<String>(
-                            value: null,
-                            child: Text('Sin dato'),
+          : Form(
+              key: _formKey,
+              child: FullWidthListView(
+                maxWidth: 850,
+                padding: const EdgeInsets.all(20),
+                children: [
+                  Text(
+                    'Datos personales',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: _name,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: const InputDecoration(
+                      labelText: 'Nombre(s)',
+                      prefixIcon: Icon(Icons.person_outline),
+                    ),
+                    validator: _required,
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _surnames,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: const InputDecoration(
+                      labelText: 'Apellidos',
+                      prefixIcon: Icon(Icons.person_outline),
+                    ),
+                    validator: _required,
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _curp,
+                    textCapitalization: TextCapitalization.characters,
+                    maxLength: 18,
+                    decoration: const InputDecoration(
+                      labelText: 'CURP',
+                      prefixIcon: Icon(Icons.badge_outlined),
+                    ),
+                    validator: (value) {
+                      final normalized = value?.trim() ?? '';
+                      if (normalized.length != 18) {
+                        return 'La CURP debe tener 18 caracteres.';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: _selectBirthDate,
+                    icon: const Icon(Icons.calendar_month_outlined),
+                    label: Text(
+                      _birthDate == null
+                          ? 'Fecha de nacimiento'
+                          : 'Nacimiento: ${_formatDate(_birthDate!)}',
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _contactEmail,
+                    keyboardType: TextInputType.emailAddress,
+                    autocorrect: false,
+                    maxLength: 254,
+                    decoration: const InputDecoration(
+                      labelText: 'Correo del paciente',
+                      prefixIcon: Icon(Icons.email_outlined),
+                    ),
+                    validator: (value) =>
+                        value == null ||
+                            value.trim().isEmpty ||
+                            RegExp(
+                              r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
+                            ).hasMatch(value.trim())
+                        ? null
+                        : 'Escribe un correo válido.',
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<BiologicalSex>(
+                    initialValue: _biologicalSex,
+                    decoration: const InputDecoration(
+                      labelText: 'Sexo biológico',
+                    ),
+                    items: BiologicalSex.values
+                        .map(
+                          (value) => DropdownMenuItem(
+                            value: value,
+                            child: Text(value.label),
                           ),
-                          ..._bloodTypeOptions.map(
-                            (value) => DropdownMenuItem(
-                              value: value,
-                              child: Text(value),
-                            ),
-                          ),
-                        ],
-                        onChanged: (value) =>
-                            setState(() => _bloodType = value),
+                        )
+                        .toList(),
+                    onChanged: (value) =>
+                        setState(() => _biologicalSex = value),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: _bloodType,
+                    decoration: const InputDecoration(
+                      labelText: 'Tipo de sangre',
+                    ),
+                    items: [
+                      const DropdownMenuItem<String>(
+                        value: null,
+                        child: Text('Sin dato'),
                       ),
-                      const SizedBox(height: 24),
-                      Text(
-                        'Alergias',
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      const SizedBox(height: 8),
-                      TextFormField(
-                        controller: _allergies,
-                        minLines: 2,
-                        maxLines: 5,
-                        decoration: const InputDecoration(
-                          labelText: 'Alergias conocidas',
-                          hintText: 'Escribe una alergia por línea',
-                          prefixIcon: Icon(Icons.warning_amber_outlined),
-                          alignLabelWithHint: true,
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                      Text(
-                        'Contacto de emergencia',
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      const SizedBox(height: 8),
-                      TextFormField(
-                        controller: _emergencyName,
-                        textCapitalization: TextCapitalization.words,
-                        decoration: const InputDecoration(labelText: 'Nombre'),
-                      ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: _emergencyRelationship,
-                        decoration: const InputDecoration(
-                          labelText: 'Parentesco',
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: _emergencyPhone,
-                        keyboardType: TextInputType.phone,
-                        decoration: const InputDecoration(
-                          labelText: 'Teléfono',
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: FilledButton.icon(
-                          onPressed: _saving ? null : _save,
-                          icon: _saving
-                              ? const SizedBox.square(
-                                  dimension: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : const Icon(Icons.save_outlined),
-                          label: Text(
-                            _saving
-                                ? 'Guardando…'
-                                : editing
-                                ? 'Guardar cambios'
-                                : 'Registrar paciente',
-                          ),
-                        ),
+                      ..._bloodTypeOptions.map(
+                        (value) =>
+                            DropdownMenuItem(value: value, child: Text(value)),
                       ),
                     ],
+                    onChanged: (value) => setState(() => _bloodType = value),
                   ),
-                ),
+                  const SizedBox(height: 24),
+                  Text(
+                    'Alergias',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 8),
+                  TextFormField(
+                    controller: _allergies,
+                    minLines: 2,
+                    maxLines: 5,
+                    decoration: const InputDecoration(
+                      labelText: 'Alergias conocidas',
+                      hintText: 'Escribe una alergia por línea',
+                      prefixIcon: Icon(Icons.warning_amber_outlined),
+                      alignLabelWithHint: true,
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  Text(
+                    'Contacto de emergencia',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 8),
+                  TextFormField(
+                    controller: _emergencyName,
+                    textCapitalization: TextCapitalization.words,
+                    decoration: const InputDecoration(labelText: 'Nombre'),
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _emergencyRelationship,
+                    decoration: const InputDecoration(labelText: 'Parentesco'),
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _emergencyPhone,
+                    keyboardType: TextInputType.phone,
+                    decoration: const InputDecoration(labelText: 'Teléfono'),
+                  ),
+                  const SizedBox(height: 24),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: FilledButton.icon(
+                      onPressed: _saving ? null : _save,
+                      icon: _saving
+                          ? const SizedBox.square(
+                              dimension: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.save_outlined),
+                      label: Text(
+                        _saving
+                            ? 'Guardando…'
+                            : editing
+                            ? 'Guardar cambios'
+                            : 'Registrar paciente',
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
     );

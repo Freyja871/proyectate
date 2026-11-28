@@ -1,11 +1,17 @@
 import 'package:flutter/material.dart';
 
 import '../../models/patient_record.dart';
+import '../../models/biological_sex.dart';
 
 class PatientIdentityPanel extends StatelessWidget {
   final PatientRecord patient;
+  final String? allergyStatus;
 
-  const PatientIdentityPanel({super.key, required this.patient});
+  const PatientIdentityPanel({
+    super.key,
+    required this.patient,
+    this.allergyStatus,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -19,9 +25,9 @@ class PatientIdentityPanel extends StatelessWidget {
           children: [
             Text(
               patient.name,
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
             ),
             const Divider(height: 28),
             Wrap(
@@ -35,7 +41,7 @@ class PatientIdentityPanel extends StatelessWidget {
                 ),
                 _IdentityField(
                   label: 'Sexo biológico',
-                  value: patient.biologicalSex ?? 'Sin dato',
+                  value: BiologicalSex.display(patient.biologicalSex),
                 ),
                 _IdentityField(
                   label: 'Tipo de sangre',
@@ -50,13 +56,20 @@ class PatientIdentityPanel extends StatelessWidget {
             const SizedBox(height: 18),
             Text(
               'Alergias',
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 6),
             if (patient.allergies.isEmpty)
-              const Text('Sin alergias registradas')
+              Text(switch (allergyStatus) {
+                'refiere_ninguna' =>
+                  'El paciente refiere no conocer alergias. No equivale a una valoración clínica.',
+                'registradas' =>
+                  'Alergias reportadas; falta registrar o revisar el detalle clínico.',
+                _ =>
+                  'Sin información registrada sobre alergias. Esto no confirma que no tengas alergias.',
+              })
             else
               ...patient.allergies.map(
                 (allergy) => Row(

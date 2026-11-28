@@ -38,7 +38,7 @@ La lectura física desde el teléfono y la vinculación con la cuenta deben comp
 
 ## Archivos actualizados
 
-Abre **Abrir CRIPH.cmd** desde la raíz de este proyecto y **Abrir NFC Bridge.cmd** desde la raíz del puente. El acceso directo de CRIPH abre la copia completa en `build/windows/acceso-windows-v2`, empaquetada por separado para evitar el bloqueo de DLL de una app anterior abierta. Cierra las ventanas anteriores antes de abrirla. La versión de Windows del puente debe indicar **1.2.0**. El APK para Xiaomi está en `mobile/build/app/outputs/flutter-apk/app-arm64-v8a-debug.apk` dentro del proyecto del puente.
+Abre **Abrir CRIPH.cmd** desde la raíz de este proyecto y **Abrir NFC Bridge.cmd** desde la raíz del puente. El acceso directo de CRIPH abre la copia completa en `build/windows/portal-paciente-integrado`, empaquetada por separado para evitar el bloqueo de DLL de una app anterior abierta. Cierra las ventanas anteriores antes de abrirla. La versión de Windows del puente debe indicar **1.2.0**. El APK para Xiaomi está en `mobile/build/app/outputs/flutter-apk/app-arm64-v8a-debug.apk` dentro del proyecto del puente.
 
 Si la lectura no se entrega, en el puente abre **Teléfono NFC → Permitir celular en red privada**. Windows pide autorización de administrador para una regla limitada a ese programa, el puerto del teléfono y la subred privada. La app móvil informa cuál UID está pendiente y cuál fue confirmado por la PC.
 

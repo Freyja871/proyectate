@@ -23,7 +23,7 @@ class AdminOptionsMenu extends StatelessWidget {
           value: AdminDestination.patients,
           child: _MenuItem(
             icon: Icons.people_alt_outlined,
-            label: 'Pacientes',
+            label: 'Usuarios',
             selected: current == AdminDestination.patients,
           ),
         ),

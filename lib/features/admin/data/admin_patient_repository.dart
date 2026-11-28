@@ -1,5 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../medical_record/models/biological_sex.dart';
+
 class PatientPanel1Data {
   final String id;
   final String curp;
@@ -7,6 +9,7 @@ class PatientPanel1Data {
   final String surnames;
   final DateTime? birthDate;
   final String? biologicalSex;
+  final String? contactEmail;
   final String? bloodType;
   final List<String> allergies;
   final String emergencyName;
@@ -20,6 +23,7 @@ class PatientPanel1Data {
     required this.surnames,
     required this.birthDate,
     required this.biologicalSex,
+    this.contactEmail,
     required this.bloodType,
     required this.allergies,
     required this.emergencyName,
@@ -33,7 +37,7 @@ class AdminPatientRepository {
 
   AdminPatientRepository(this._client);
 
-  Future<String> getOrganizationId() async {
+  Future<String> getOrganizationId({String role = 'admin'}) async {
     final user = _client.auth.currentUser;
     if (user == null) throw Exception('La sesión ya no está activa.');
 
@@ -44,12 +48,14 @@ class AdminPatientRepository {
         .select('organizacion_id')
         .eq('usuario_id', user.id)
         .eq('activa', true)
-        .eq('rol', 'admin')
+        .eq('rol', role)
         .limit(1)
         .maybeSingle();
     final organizationId = row?['organizacion_id'] as String?;
     if (organizationId == null) {
-      throw Exception('Tu usuario no tiene una membresía activa con rol admin.');
+      throw Exception(
+        'Tu usuario no tiene una membresía activa con rol admin.',
+      );
     }
     return organizationId;
   }
@@ -60,7 +66,9 @@ class AdminPatientRepository {
   }) async {
     final cleaned = query.trim().replaceAll('%', '').replaceAll('_', ' ');
     if (cleaned.length >= 2) {
-      final words = cleaned.split(RegExp(r'\s+')).where((word) => word.isNotEmpty);
+      final words = cleaned
+          .split(RegExp(r'\s+'))
+          .where((word) => word.isNotEmpty);
       final requests = <Future<List<Map<String, dynamic>>>>[
         _searchColumn(
           organizationId: organizationId,
@@ -125,7 +133,7 @@ class AdminPatientRepository {
     final patient = await _client
         .from('pacientes')
         .select(
-          'id, curp, nombre, apellidos, fecha_nacimiento, sexo_biologico, tipo_sangre',
+          'id, curp, nombre, apellidos, fecha_nacimiento, sexo_biologico, tipo_sangre, correo_contacto',
         )
         .eq('organizacion_id', organizationId)
         .eq('id', patientId)
@@ -147,15 +155,20 @@ class AdminPatientRepository {
     ]);
     final allergies = List<Map<String, dynamic>>.from(rows[0]);
     final contacts = List<Map<String, dynamic>>.from(rows[1]);
-    final contact = contacts.isEmpty ? const <String, dynamic>{} : contacts.first;
+    final contact = contacts.isEmpty
+        ? const <String, dynamic>{}
+        : contacts.first;
 
     return PatientPanel1Data(
       id: patient['id'] as String,
       curp: patient['curp'] as String? ?? '',
       name: patient['nombre'] as String? ?? '',
       surnames: patient['apellidos'] as String? ?? '',
-      birthDate: DateTime.tryParse(patient['fecha_nacimiento']?.toString() ?? ''),
+      birthDate: DateTime.tryParse(
+        patient['fecha_nacimiento']?.toString() ?? '',
+      ),
       biologicalSex: patient['sexo_biologico'] as String?,
+      contactEmail: patient['correo_contacto'] as String?,
       bloodType: patient['tipo_sangre'] as String?,
       allergies: allergies
           .map((row) => row['sustancia'] as String? ?? '')
@@ -175,6 +188,7 @@ class AdminPatientRepository {
     required String surnames,
     required DateTime? birthDate,
     required String? biologicalSex,
+    String? contactEmail,
     required String? bloodType,
     required List<String> allergies,
     required String emergencyName,
@@ -182,7 +196,9 @@ class AdminPatientRepository {
     required String emergencyPhone,
   }) async {
     final result = await _client.rpc(
-      'admin_guardar_paciente_panel1',
+      contactEmail == null
+          ? 'admin_guardar_paciente_panel1'
+          : 'admin_guardar_paciente_con_correo',
       params: {
         'p_organizacion_id': organizationId,
         'p_paciente_id': patientId,
@@ -190,7 +206,8 @@ class AdminPatientRepository {
         'p_nombre': name.trim(),
         'p_apellidos': surnames.trim(),
         'p_fecha_nacimiento': birthDate?.toIso8601String().split('T').first,
-        'p_sexo_biologico': _nullable(biologicalSex),
+        'p_sexo_biologico': BiologicalSex.toDatabase(biologicalSex),
+        if (contactEmail != null) 'p_correo': contactEmail.trim(),
         'p_tipo_sangre': _nullable(bloodType),
         'p_alergias': allergies,
         'p_contacto_nombre': _nullable(emergencyName),
@@ -208,6 +225,44 @@ class AdminPatientRepository {
       '${patient['nombre'] ?? ''} ${patient['apellidos'] ?? ''}'
           .trim()
           .toLowerCase();
+
+  Future<Map<String, dynamic>?> loadPortalAccess({
+    required String organizationId,
+    required String patientId,
+  }) async {
+    final result = await _client.rpc(
+      'admin_consultar_acceso_paciente',
+      params: {'p_organizacion_id': organizationId, 'p_paciente_id': patientId},
+    );
+    return result is Map ? Map<String, dynamic>.from(result) : null;
+  }
+
+  Future<void> linkPortalAccess({
+    required String organizationId,
+    required String patientId,
+    required String email,
+    String? membershipNumber,
+  }) async {
+    await _client.rpc(
+      'admin_vincular_acceso_paciente',
+      params: {
+        'p_organizacion_id': organizationId,
+        'p_paciente_id': patientId,
+        'p_correo': email.trim().toLowerCase(),
+        'p_numero_registro': _nullable(membershipNumber),
+      },
+    );
+  }
+
+  Future<void> unlinkPortalAccess({
+    required String organizationId,
+    required String patientId,
+  }) async {
+    await _client.rpc(
+      'admin_desvincular_acceso_paciente',
+      params: {'p_organizacion_id': organizationId, 'p_paciente_id': patientId},
+    );
+  }
 
   static String? _nullable(String? value) {
     final cleaned = value?.trim();

@@ -28,7 +28,8 @@ class MedicalHistoryPanel extends StatelessWidget {
       ..sort((a, b) => b.date.compareTo(a.date));
 
     return Column(
-      children: ordered.map((consultation) {
+      children: ordered.asMap().entries.map((entry) {
+        final consultation = entry.value;
         final date = consultation.date;
         final formattedDate =
             '${date.day.toString().padLeft(2, '0')}/'
@@ -40,6 +41,9 @@ class MedicalHistoryPanel extends StatelessWidget {
 
         return Card(
           child: ExpansionTile(
+            key: PageStorageKey(
+              'history.${patient.id ?? patient.curp}.${consultation.id ?? '${date.microsecondsSinceEpoch}.${entry.key}'}',
+            ),
             leading: CircleAvatar(
               backgroundColor: Theme.of(context).colorScheme.primaryContainer,
               child: Icon(
@@ -57,10 +61,7 @@ class MedicalHistoryPanel extends StatelessWidget {
             childrenPadding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
             children: [
               if (consultation.id != null)
-                _HistoryItem(
-                  label: 'ID de consulta',
-                  value: consultation.id!,
-                ),
+                _HistoryItem(label: 'ID de consulta', value: consultation.id!),
               _HistoryItem(label: 'Médico', value: consultation.doctorName),
               if (consultation.prescriptionIds.isNotEmpty)
                 _HistoryItem(

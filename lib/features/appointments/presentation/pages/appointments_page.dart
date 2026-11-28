@@ -1,3 +1,4 @@
+import '../../../../core/widgets/full_width_scroll.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -305,45 +306,41 @@ class _AppointmentsPageState extends State<AppointmentsPage> {
           final filteredAppointments = _filterAppointments(appointments);
           return RefreshIndicator(
             onRefresh: _refresh,
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1000),
-                child: ListView(
-                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 96),
-                  children: [
-                    Text(
-                      'Citas · ${filteredAppointments.length} '
-                      'de ${appointments.length}',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 12),
-                    FutureBuilder<List<AppointmentDoctor>>(
-                      future: _doctorsFuture,
-                      builder: (context, doctorsSnapshot) => _filterControls(
-                        doctorsSnapshot.data ?? const <AppointmentDoctor>[],
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    if (filteredAppointments.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 44),
-                        child: Column(
-                          children: [
-                            const Icon(Icons.filter_alt_off_outlined, size: 42),
-                            const SizedBox(height: 8),
-                            const Text('No hay citas con esos filtros.'),
-                            TextButton(
-                              onPressed: _clearFilters,
-                              child: const Text('Quitar filtros'),
-                            ),
-                          ],
-                        ),
-                      )
-                    else
-                      ...filteredAppointments.map(_appointmentCard),
-                  ],
+            child: FullWidthListView(
+              maxWidth: 1000,
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 96),
+              children: [
+                Text(
+                  'Citas · ${filteredAppointments.length} '
+                  'de ${appointments.length}',
+                  style: Theme.of(context).textTheme.titleMedium,
                 ),
-              ),
+                const SizedBox(height: 12),
+                FutureBuilder<List<AppointmentDoctor>>(
+                  future: _doctorsFuture,
+                  builder: (context, doctorsSnapshot) => _filterControls(
+                    doctorsSnapshot.data ?? const <AppointmentDoctor>[],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                if (filteredAppointments.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 44),
+                    child: Column(
+                      children: [
+                        const Icon(Icons.filter_alt_off_outlined, size: 42),
+                        const SizedBox(height: 8),
+                        const Text('No hay citas con esos filtros.'),
+                        TextButton(
+                          onPressed: _clearFilters,
+                          child: const Text('Quitar filtros'),
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  ...filteredAppointments.map(_appointmentCard),
+              ],
             ),
           );
         },

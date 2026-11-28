@@ -2,7 +2,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-/// Windows keeps the Supabase session in OS-protected storage, not preferences.
+/// Windows and Android keep the Supabase session in OS-protected storage.
 class SecureSessionStorage extends LocalStorage {
   SecureSessionStorage(String projectUrl)
     : _legacyKey =

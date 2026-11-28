@@ -10,8 +10,9 @@ int? parseNfcBridgePort(String input) {
       uri.userInfo.isNotEmpty ||
       (uri.path.isNotEmpty && uri.path != '/') ||
       uri.hasQuery ||
-      uri.hasFragment)
+      uri.hasFragment) {
     return null;
+  }
   final port = uri.port;
   return port >= 1024 && port <= 65535 ? port : null;
 }

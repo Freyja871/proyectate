@@ -1,3 +1,4 @@
+import '../../../../core/widgets/full_width_scroll.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -86,10 +87,8 @@ class _PatientSearchPageState extends State<PatientSearchPage> {
       if (!mounted) return;
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) => MedicalRecordPage(
-            record: record,
-            isNurse: widget.isNurse,
-          ),
+          builder: (_) =>
+              MedicalRecordPage(record: record, isNurse: widget.isNurse),
         ),
       );
     } on PostgrestException catch (error) {
@@ -129,68 +128,64 @@ class _PatientSearchPageState extends State<PatientSearchPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Buscar paciente')),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 900),
-          child: ListView(
-            padding: const EdgeInsets.all(20),
+      body: FullWidthListView(
+        maxWidth: 900,
+        padding: const EdgeInsets.all(20),
+        children: [
+          Text(
+            'Busca por CURP, nombre o apellidos.',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 12),
+          Row(
             children: [
-              Text(
-                'Busca por CURP, nombre o apellidos.',
-                style: Theme.of(context).textTheme.titleMedium,
+              Expanded(
+                child: TextField(
+                  controller: _searchController,
+                  textInputAction: TextInputAction.search,
+                  onSubmitted: (_) => _search(),
+                  decoration: const InputDecoration(
+                    labelText: 'CURP o nombre del paciente',
+                    prefixIcon: Icon(Icons.search),
+                  ),
+                ),
               ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _searchController,
-                      textInputAction: TextInputAction.search,
-                      onSubmitted: (_) => _search(),
-                      decoration: const InputDecoration(
-                        labelText: 'CURP o nombre del paciente',
-                        prefixIcon: Icon(Icons.search),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  FilledButton.icon(
-                    onPressed: _searching ? null : _search,
-                    icon: _searching
-                        ? const SizedBox.square(
-                            dimension: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.search),
-                    label: const Text('Buscar'),
-                  ),
-                ],
+              const SizedBox(width: 10),
+              FilledButton.icon(
+                onPressed: _searching ? null : _search,
+                icon: _searching
+                    ? const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.search),
+                label: const Text('Buscar'),
               ),
-              const SizedBox(height: 20),
-              if (_errorMessage != null)
-                Card(
-                  color: Theme.of(context).colorScheme.errorContainer,
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Text(_errorMessage!),
-                  ),
-                )
-              else if (!_searching && _patients.isEmpty)
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(18),
-                    child: Text(
-                      _hasSearched
-                          ? 'No se encontraron pacientes activos con ese nombre o CURP en tu organización.'
-                          : 'Escribe una CURP, nombre o apellido para iniciar la búsqueda.',
-                    ),
-                  ),
-                )
-              else
-                ..._patients.map(_patientTile),
             ],
           ),
-        ),
+          const SizedBox(height: 20),
+          if (_errorMessage != null)
+            Card(
+              color: Theme.of(context).colorScheme.errorContainer,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(_errorMessage!),
+              ),
+            )
+          else if (!_searching && _patients.isEmpty)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(18),
+                child: Text(
+                  _hasSearched
+                      ? 'No se encontraron pacientes activos con ese nombre o CURP en tu organización.'
+                      : 'Escribe una CURP, nombre o apellido para iniciar la búsqueda.',
+                ),
+              ),
+            )
+          else
+            ..._patients.map(_patientTile),
+        ],
       ),
     );
   }

@@ -22,8 +22,9 @@ Future<AuthResponse> signInCriphWithPassword({
     throw const PasswordSignInException('Escribe tu correo y contraseña.');
   }
 
-  final endpoint = Uri.parse('${SupabaseConfig.url}/auth/v1/token')
-      .replace(queryParameters: {'grant_type': 'password'});
+  final endpoint = Uri.parse(
+    '${SupabaseConfig.url}/auth/v1/token',
+  ).replace(queryParameters: {'grant_type': 'password'});
   // Freeze the body once. A Windows comparison receives these very same bytes.
   final requestBytes = utf8.encode(
     jsonEncode({'email': normalizedEmail, 'password': password}),

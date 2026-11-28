@@ -741,8 +741,9 @@ class PatientRepository {
       if (consultationId != null && consultationIds.contains(consultationId)) {
         output.putIfAbsent(consultationId, () => signs);
       }
-      if (latest == null || measuredAt.isAfter(latest.measuredAt))
+      if (latest == null || measuredAt.isAfter(latest.measuredAt)) {
         latest = signs;
+      }
     }
     return latest;
   }

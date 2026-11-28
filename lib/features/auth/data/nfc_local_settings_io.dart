@@ -12,7 +12,8 @@ Future<Map<String, dynamic>?> readNfcBridgeSettings() async {
   final data = jsonDecode(await file.readAsString());
   if (data is! Map<String, dynamic> ||
       data['Port'] is! int ||
-      data['ApiKey'] is! String)
+      data['ApiKey'] is! String) {
     return null;
+  }
   return {'port': data['Port'], 'apiKey': data['ApiKey']};
 }

@@ -15,8 +15,8 @@ class NfcAccessController extends ChangeNotifier {
   static final instance = NfcAccessController._();
   static bool get supported =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
-  static const suggestedUid = '7083658E3F2004';
-  static const suggestedEmail = 'aswattsonp@gmail.com';
+  static const suggestedUid = '';
+  static const suggestedEmail = '';
   String get _storageKey => 'criph.nfc.${Uri.parse(SupabaseConfig.url).host}';
 
   Map<String, dynamic>? _binding;
@@ -44,6 +44,7 @@ class NfcAccessController extends ChangeNotifier {
   bool get canLock =>
       supported &&
       paired &&
+      _binding?['role'] == 'paciente' &&
       _binding?['userId'] == _supabase.auth.currentUser?.id;
 
   Future<void> initialize() async {
@@ -76,6 +77,20 @@ class NfcAccessController extends ChangeNotifier {
     });
   }
 
+  Future<Map<String, dynamic>> _patientMembership(String userId) async {
+    final rows = await _supabase
+        .from('membresias')
+        .select('organizacion_id, rol')
+        .eq('usuario_id', userId)
+        .eq('activa', true);
+    if (rows.isEmpty || rows.any((row) => row['rol'] != 'paciente')) {
+      throw const NfcBridgeException(
+        'El personal debe ingresar con correo y contraseña. NFC es exclusivo para pacientes.',
+      );
+    }
+    return rows.first;
+  }
+
   Future<String> checkBridge(int port, String apiKey) async {
     final client = NfcBridgeClient(port: port, apiKey: apiKey);
     try {
@@ -89,6 +104,70 @@ class NfcAccessController extends ChangeNotifier {
           '${health['scanning'] == true ? 'Lector activo.' : 'Activa la recepción del teléfono o el lector USB.'}';
     } finally {
       client.close();
+    }
+  }
+
+  /// Imports the card registered by this same authenticated account on mobile.
+  Future<void> useRegisteredCard({
+    required String email,
+    required String password,
+    required int port,
+    required String apiKey,
+  }) async {
+    if (!supported) {
+      throw const NfcBridgeException('Esta opción requiere Windows.');
+    }
+    pairing = true;
+    stopListening();
+    notifyListeners();
+    try {
+      if (_supabase.auth.currentUser == null) {
+        if (email.trim().isEmpty || password.isEmpty) {
+          throw const NfcBridgeException(
+            'Inicia sesión con tu cuenta para activar la tarjeta.',
+          );
+        }
+        await signInCriphWithPassword(email: email, password: password);
+      }
+      final user = (await _supabase.auth.getUser()).user;
+      if (user == null) {
+        throw const NfcBridgeException('Inicia sesión de nuevo.');
+      }
+      final data = await _supabase.rpc('nfc_mi_tarjeta');
+      if (data is! Map || data['vinculada'] != true) {
+        throw const NfcBridgeException(
+          'Primero vincula tu tarjeta desde el círculo de la app del celular.',
+        );
+      }
+      final membership = await _patientMembership(user.id);
+      if (apiKey.isEmpty) {
+        throw const NfcBridgeException(
+          'Abre NFC Bridge e inicia la API local. Después vuelve a pulsar Activar mi tarjeta.',
+        );
+      }
+      await checkBridge(port, apiKey);
+      final binding = <String, dynamic>{
+        'userId': user.id,
+        'role': 'paciente',
+        'email': user.email ?? '',
+        'organizationId': membership['organizacion_id'],
+        'cloud': true,
+        'uid': '',
+        'uidLast': data['uid_final'],
+        'port': port,
+        'apiKey': apiKey.trim(),
+      };
+      await SecureSessionStorage.vault.write(
+        key: _storageKey,
+        value: jsonEncode(binding),
+      );
+      _binding = binding;
+      locked = false;
+      awaitingEntry = false;
+      message = 'Tarjeta activada en esta computadora.';
+    } finally {
+      pairing = false;
+      notifyListeners();
     }
   }
 
@@ -122,22 +201,10 @@ class NfcAccessController extends ChangeNotifier {
       if (user == null || result.session == null) {
         throw const NfcBridgeException('No se pudo verificar la cuenta.');
       }
-      final membership = await _supabase
-          .from('membresias')
-          .select('organizacion_id')
-          .eq('usuario_id', user.id)
-          .eq('activa', true)
-          .eq('rol', 'medico')
-          .limit(1)
-          .maybeSingle();
-      if (membership == null) {
-        await _supabase.auth.signOut();
-        throw const NfcBridgeException(
-          'Esta cuenta no tiene una membresía activa de médico.',
-        );
-      }
+      final membership = await _patientMembership(user.id);
       final binding = <String, dynamic>{
         'userId': user.id,
+        'role': 'paciente',
         'email': user.email,
         'uid': normalizedUid,
         'organizationId': membership['organizacion_id'],
@@ -273,12 +340,20 @@ class NfcAccessController extends ChangeNotifier {
         if (age.isNegative || age > const Duration(seconds: 10)) continue;
         lastUid = item['uid']?.toString().toUpperCase();
         lastReceipt = 'Lectura #${item['sequence']} · ${item['readerName']}';
-        if (lastUid != uid) {
+        final recognized = _binding?['cloud'] == true
+            ? await _supabase.rpc(
+                    'nfc_verificar_tarjeta',
+                    params: {'p_uid': lastUid},
+                  ) ==
+                  true
+            : lastUid == uid;
+        if (generation != _generation || !locked) return;
+        if (!recognized) {
           message = 'Esta tarjeta no está vinculada a la cuenta.';
           notifyListeners();
           continue;
         }
-        message = 'Tarjeta reconocida. Verificando el acceso del médico…';
+        message = 'Tarjeta reconocida. Verificando tu acceso…';
         notifyListeners();
         final user = (await _supabase.auth.getUser()).user;
         if (user?.id != _binding?['userId']) {
@@ -286,19 +361,11 @@ class NfcAccessController extends ChangeNotifier {
             'La sesión cambió. Ingresa nuevamente con tu contraseña.',
           );
         }
-        final membership = await _supabase
-            .from('membresias')
-            .select('organizacion_id')
-            .eq('usuario_id', user!.id)
-            .eq('organizacion_id', _binding!['organizationId'] as String)
-            .eq('rol', 'medico')
-            .eq('activa', true)
-            .limit(1)
-            .maybeSingle();
+        final membership = await _patientMembership(user!.id);
         if (generation != _generation || !locked) return;
-        if (membership == null) {
+        if (membership['organizacion_id'] != _binding!['organizationId']) {
           throw const NfcBridgeException(
-            'La cuenta ya no tiene acceso activo como médico.',
+            'La cuenta ya no tiene acceso activo.',
           );
         }
         locked = false;

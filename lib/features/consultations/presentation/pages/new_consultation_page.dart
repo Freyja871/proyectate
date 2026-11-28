@@ -1,3 +1,4 @@
+import '../../../../core/widgets/full_width_scroll.dart';
 import 'dart:async';
 import 'dart:math';
 
@@ -85,6 +86,7 @@ class _NewConsultationPageState extends State<NewConsultationPage> {
     }
     final submissionId =
         _pendingSubmissionId ?? _createdConsultationId ?? _newUuid();
+    final navigator = Navigator.of(context);
     setState(() => _saving = true);
     try {
       final preferences = await SharedPreferences.getInstance();
@@ -126,7 +128,8 @@ class _NewConsultationPageState extends State<NewConsultationPage> {
       try {
         await preferences.remove(storageKey);
       } catch (_) {}
-      Navigator.of(context).pop(true);
+      if (!mounted) return;
+      navigator.pop(true);
     } on ConsultationPrescriptionSaveException catch (error) {
       if (!mounted) return;
       setState(() {
@@ -276,317 +279,305 @@ class _NewConsultationPageState extends State<NewConsultationPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('PANEL 3 · Nueva consulta')),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 850),
-          child: Form(
-            key: _formKey,
-            child: ListView(
-              padding: const EdgeInsets.all(20),
+      body: Form(
+        key: _formKey,
+        child: FullWidthListView(
+          maxWidth: 850,
+          padding: const EdgeInsets.all(20),
+          children: [
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(18),
+                child: Text(
+                  'Paciente: ${widget.patient.name}',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (_restoringPending)
+              const Card(
+                child: Padding(
+                  padding: EdgeInsets.all(14),
+                  child: Text('Comprobando si hay un guardado pendiente…'),
+                ),
+              ),
+            if (_recoveryError != null)
+              Card(
+                color: Theme.of(context).colorScheme.errorContainer,
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(_recoveryError!),
+                      TextButton.icon(
+                        onPressed: _retryRecovery,
+                        icon: const Icon(Icons.refresh),
+                        label: const Text('Volver a comprobar'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            if (_createdConsultationId != null)
+              Card(
+                color: Theme.of(context).colorScheme.errorContainer,
+                child: const Padding(
+                  padding: EdgeInsets.all(14),
+                  child: Text(
+                    'La consulta ya está guardada. Revisa los medicamentos '
+                    'y signos vitales pendientes antes de reintentar el '
+                    'guardado. Se conservará la misma consulta.',
+                  ),
+                ),
+              ),
+            if (_pendingRecordExists && _createdConsultationId == null)
+              Card(
+                child: const Padding(
+                  padding: EdgeInsets.all(14),
+                  child: Text(
+                    'Se encontró un intento anterior incompleto. Al guardar '
+                    'se reutilizará el mismo identificador y no se creará '
+                    'otra consulta.',
+                  ),
+                ),
+              ),
+            if (_createdConsultationId != null) const SizedBox(height: 12),
+            TextFormField(
+              controller: _reason,
+              decoration: const InputDecoration(labelText: 'Motivo de visita'),
+              validator: _createdConsultationId == null ? _required : null,
+              textCapitalization: TextCapitalization.sentences,
+              enabled: _createdConsultationId == null,
+            ),
+            const SizedBox(height: 14),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'SIGNOS VITALES AL INGRESO',
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.primary,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Peso, estatura y temperatura son obligatorios. La presión '
+              'arterial y la saturación son opcionales; para la presión '
+              'captura ambas cifras o deja ambas vacías.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 14,
+              runSpacing: 14,
               children: [
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(18),
-                    child: Text(
-                      'Paciente: ${widget.patient.name}',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                  ),
+                _vitalField(
+                  controller: _weight,
+                  label: 'Peso',
+                  suffix: 'kg',
+                  min: 1,
+                  max: 500,
+                  enabled: !_saving,
+                  isRequired: true,
                 ),
-                const SizedBox(height: 12),
-                if (_restoringPending)
-                  const Card(
-                    child: Padding(
-                      padding: EdgeInsets.all(14),
-                      child: Text('Comprobando si hay un guardado pendiente…'),
-                    ),
-                  ),
-                if (_recoveryError != null)
-                  Card(
-                    color: Theme.of(context).colorScheme.errorContainer,
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(_recoveryError!),
-                          TextButton.icon(
-                            onPressed: _retryRecovery,
-                            icon: const Icon(Icons.refresh),
-                            label: const Text('Volver a comprobar'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                if (_createdConsultationId != null)
-                  Card(
-                    color: Theme.of(context).colorScheme.errorContainer,
-                    child: const Padding(
-                      padding: EdgeInsets.all(14),
-                      child: Text(
-                        'La consulta ya está guardada. Revisa los medicamentos '
-                        'y signos vitales pendientes antes de reintentar el '
-                        'guardado. Se conservará la misma consulta.',
-                      ),
-                    ),
-                  ),
-                if (_pendingRecordExists && _createdConsultationId == null)
-                  Card(
-                    child: const Padding(
-                      padding: EdgeInsets.all(14),
-                      child: Text(
-                        'Se encontró un intento anterior incompleto. Al guardar '
-                        'se reutilizará el mismo identificador y no se creará '
-                        'otra consulta.',
-                      ),
-                    ),
-                  ),
-                if (_createdConsultationId != null) const SizedBox(height: 12),
-                TextFormField(
-                  controller: _reason,
-                  decoration: const InputDecoration(
-                    labelText: 'Motivo de visita',
-                  ),
-                  validator: _createdConsultationId == null ? _required : null,
-                  textCapitalization: TextCapitalization.sentences,
-                  enabled: _createdConsultationId == null,
+                _vitalField(
+                  controller: _height,
+                  label: 'Estatura',
+                  suffix: 'cm',
+                  min: 30,
+                  max: 250,
+                  enabled: !_saving,
+                  isRequired: true,
                 ),
-                const SizedBox(height: 14),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    'SIGNOS VITALES AL INGRESO',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.primary,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
+                _vitalField(
+                  controller: _systolic,
+                  label: 'Presión sistólica (opcional)',
+                  suffix: 'mmHg',
+                  min: 40,
+                  max: 300,
+                  integerOnly: true,
+                  enabled: !_saving,
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  'Peso, estatura y temperatura son obligatorios. La presión '
-                  'arterial y la saturación son opcionales; para la presión '
-                  'captura ambas cifras o deja ambas vacías.',
-                  style: Theme.of(context).textTheme.bodySmall,
+                _vitalField(
+                  controller: _diastolic,
+                  label: 'Presión diastólica (opcional)',
+                  suffix: 'mmHg',
+                  min: 20,
+                  max: 200,
+                  integerOnly: true,
+                  enabled: !_saving,
                 ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 14,
-                  runSpacing: 14,
-                  children: [
-                    _vitalField(
-                      controller: _weight,
-                      label: 'Peso',
-                      suffix: 'kg',
-                      min: 1,
-                      max: 500,
-                      enabled: !_saving,
-                      isRequired: true,
-                    ),
-                    _vitalField(
-                      controller: _height,
-                      label: 'Estatura',
-                      suffix: 'cm',
-                      min: 30,
-                      max: 250,
-                      enabled: !_saving,
-                      isRequired: true,
-                    ),
-                    _vitalField(
-                      controller: _systolic,
-                      label: 'Presión sistólica (opcional)',
-                      suffix: 'mmHg',
-                      min: 40,
-                      max: 300,
-                      integerOnly: true,
-                      enabled: !_saving,
-                    ),
-                    _vitalField(
-                      controller: _diastolic,
-                      label: 'Presión diastólica (opcional)',
-                      suffix: 'mmHg',
-                      min: 20,
-                      max: 200,
-                      integerOnly: true,
-                      enabled: !_saving,
-                    ),
-                    _vitalField(
-                      controller: _temperature,
-                      label: 'Temperatura',
-                      suffix: '°C',
-                      min: 25,
-                      max: 45,
-                      enabled: !_saving,
-                      isRequired: true,
-                    ),
-                    _vitalField(
-                      controller: _oxygenSaturation,
-                      label: 'Saturación de oxígeno (opcional)',
-                      suffix: '%',
-                      min: 0,
-                      max: 100,
-                      integerOnly: true,
-                      enabled: !_saving,
-                    ),
-                  ],
+                _vitalField(
+                  controller: _temperature,
+                  label: 'Temperatura',
+                  suffix: '°C',
+                  min: 25,
+                  max: 45,
+                  enabled: !_saving,
+                  isRequired: true,
                 ),
-                const SizedBox(height: 18),
-                TextFormField(
-                  controller: _diagnosis,
-                  decoration: const InputDecoration(labelText: 'Diagnóstico'),
-                  validator: _createdConsultationId == null ? _required : null,
-                  minLines: 2,
-                  maxLines: 4,
-                  textCapitalization: TextCapitalization.sentences,
-                  enabled: _createdConsultationId == null,
-                ),
-                const SizedBox(height: 14),
-                TextFormField(
-                  controller: _treatment,
-                  decoration: const InputDecoration(
-                    labelText: 'Plan de tratamiento e indicaciones',
-                    helperText:
-                        'Describe cuidados o indicaciones generales. Captura los medicamentos abajo para generar una receta con ID.',
-                  ),
-                  minLines: 2,
-                  maxLines: 5,
-                  validator: _createdConsultationId == null ? _required : null,
-                  textCapitalization: TextCapitalization.sentences,
-                  enabled: _createdConsultationId == null,
-                ),
-                const SizedBox(height: 14),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    'RECETA MÉDICA',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.primary,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Agrega cada medicamento como un detalle. Al guardar, se creará una receta vinculada al ID de esta consulta.',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-                const SizedBox(height: 10),
-                ..._prescriptionItems.asMap().entries.map((entry) {
-                  final index = entry.key;
-                  final item = entry.value;
-                  return Card(
-                    key: ObjectKey(item),
-                    margin: const EdgeInsets.only(bottom: 10),
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  'Medicamento ${index + 1}',
-                                  style: Theme.of(context).textTheme.titleSmall,
-                                ),
-                              ),
-                              IconButton(
-                                tooltip: 'Quitar medicamento',
-                                onPressed: !_canEditPrescription
-                                    ? null
-                                    : () => setState(() {
-                                        _prescriptionItems.removeAt(index);
-                                        item.dispose();
-                                      }),
-                                icon: const Icon(Icons.delete_outline),
-                              ),
-                            ],
-                          ),
-                          TextFormField(
-                            controller: item.medication,
-                            enabled: _canEditPrescription,
-                            decoration: const InputDecoration(
-                              labelText: 'Medicamento *',
-                            ),
-                            validator: (value) {
-                              if (_prescriptionItems.contains(item) &&
-                                  (value == null || value.trim().isEmpty)) {
-                                return 'Escribe el nombre del medicamento.';
-                              }
-                              return null;
-                            },
-                            textCapitalization: TextCapitalization.sentences,
-                          ),
-                          const SizedBox(height: 10),
-                          Wrap(
-                            spacing: 12,
-                            runSpacing: 10,
-                            children: [
-                              _prescriptionField(
-                                item.concentration,
-                                'Concentración',
-                              ),
-                              _prescriptionField(item.dose, 'Dosis'),
-                              _prescriptionField(item.route, 'Vía'),
-                              _prescriptionField(item.frequency, 'Frecuencia'),
-                              _prescriptionField(item.duration, 'Duración'),
-                              _prescriptionField(
-                                item.instructions,
-                                'Indicaciones',
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                }),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: OutlinedButton.icon(
-                    onPressed: !_canEditPrescription
-                        ? null
-                        : () => setState(
-                            () => _prescriptionItems.add(
-                              _PrescriptionItemFields(),
-                            ),
-                          ),
-                    icon: const Icon(Icons.add),
-                    label: const Text('Agregar medicamento'),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                TextFormField(
-                  controller: _note,
-                  decoration: const InputDecoration(
-                    labelText: 'Notas de la consulta',
-                    helperText:
-                        'Estas notas forman parte de la consulta del paciente.',
-                  ),
-                  minLines: 3,
-                  maxLines: 6,
-                  validator: _createdConsultationId == null ? _required : null,
-                  textCapitalization: TextCapitalization.sentences,
-                  enabled: _createdConsultationId == null,
-                ),
-                const SizedBox(height: 20),
-                FilledButton.icon(
-                  onPressed:
-                      _saving || _restoringPending || _recoveryError != null
-                      ? null
-                      : _save,
-                  icon: _saving
-                      ? const SizedBox.square(
-                          dimension: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.save_outlined),
-                  label: Text(_saveLabel),
+                _vitalField(
+                  controller: _oxygenSaturation,
+                  label: 'Saturación de oxígeno (opcional)',
+                  suffix: '%',
+                  min: 0,
+                  max: 100,
+                  integerOnly: true,
+                  enabled: !_saving,
                 ),
               ],
             ),
-          ),
+            const SizedBox(height: 18),
+            TextFormField(
+              controller: _diagnosis,
+              decoration: const InputDecoration(labelText: 'Diagnóstico'),
+              validator: _createdConsultationId == null ? _required : null,
+              minLines: 2,
+              maxLines: 4,
+              textCapitalization: TextCapitalization.sentences,
+              enabled: _createdConsultationId == null,
+            ),
+            const SizedBox(height: 14),
+            TextFormField(
+              controller: _treatment,
+              decoration: const InputDecoration(
+                labelText: 'Plan de tratamiento e indicaciones',
+                helperText:
+                    'Describe cuidados o indicaciones generales. Captura los medicamentos abajo para generar una receta con ID.',
+              ),
+              minLines: 2,
+              maxLines: 5,
+              validator: _createdConsultationId == null ? _required : null,
+              textCapitalization: TextCapitalization.sentences,
+              enabled: _createdConsultationId == null,
+            ),
+            const SizedBox(height: 14),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'RECETA MÉDICA',
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.primary,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Agrega cada medicamento como un detalle. Al guardar, se creará una receta vinculada al ID de esta consulta.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 10),
+            ..._prescriptionItems.asMap().entries.map((entry) {
+              final index = entry.key;
+              final item = entry.value;
+              return Card(
+                key: ObjectKey(item),
+                margin: const EdgeInsets.only(bottom: 10),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Medicamento ${index + 1}',
+                              style: Theme.of(context).textTheme.titleSmall,
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Quitar medicamento',
+                            onPressed: !_canEditPrescription
+                                ? null
+                                : () => setState(() {
+                                    _prescriptionItems.removeAt(index);
+                                    item.dispose();
+                                  }),
+                            icon: const Icon(Icons.delete_outline),
+                          ),
+                        ],
+                      ),
+                      TextFormField(
+                        controller: item.medication,
+                        enabled: _canEditPrescription,
+                        decoration: const InputDecoration(
+                          labelText: 'Medicamento *',
+                        ),
+                        validator: (value) {
+                          if (_prescriptionItems.contains(item) &&
+                              (value == null || value.trim().isEmpty)) {
+                            return 'Escribe el nombre del medicamento.';
+                          }
+                          return null;
+                        },
+                        textCapitalization: TextCapitalization.sentences,
+                      ),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 12,
+                        runSpacing: 10,
+                        children: [
+                          _prescriptionField(
+                            item.concentration,
+                            'Concentración',
+                          ),
+                          _prescriptionField(item.dose, 'Dosis'),
+                          _prescriptionField(item.route, 'Vía'),
+                          _prescriptionField(item.frequency, 'Frecuencia'),
+                          _prescriptionField(item.duration, 'Duración'),
+                          _prescriptionField(item.instructions, 'Indicaciones'),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                onPressed: !_canEditPrescription
+                    ? null
+                    : () => setState(
+                        () => _prescriptionItems.add(_PrescriptionItemFields()),
+                      ),
+                icon: const Icon(Icons.add),
+                label: const Text('Agregar medicamento'),
+              ),
+            ),
+            const SizedBox(height: 14),
+            TextFormField(
+              controller: _note,
+              decoration: const InputDecoration(
+                labelText: 'Notas de la consulta',
+                helperText:
+                    'Estas notas forman parte de la consulta del paciente.',
+              ),
+              minLines: 3,
+              maxLines: 6,
+              validator: _createdConsultationId == null ? _required : null,
+              textCapitalization: TextCapitalization.sentences,
+              enabled: _createdConsultationId == null,
+            ),
+            const SizedBox(height: 20),
+            FilledButton.icon(
+              onPressed: _saving || _restoringPending || _recoveryError != null
+                  ? null
+                  : _save,
+              icon: _saving
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.save_outlined),
+              label: Text(_saveLabel),
+            ),
+          ],
         ),
       ),
     );

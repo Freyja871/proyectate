@@ -1,3 +1,4 @@
+import '../../../../core/widgets/full_width_scroll.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -12,6 +13,7 @@ import '../../models/patient_record.dart';
 import '../widgets/medical_history_panel.dart';
 import '../widgets/patient_identity_panel.dart';
 import 'patient_search_page.dart';
+import '../../../admin/presentation/pages/patient_invitation_page.dart';
 
 class MedicalRecordPage extends StatelessWidget {
   final PatientRecord? record;
@@ -179,6 +181,26 @@ class MedicalRecordPage extends StatelessWidget {
                         const SectionHeading(
                           title: 'PANEL 1 · Datos personales',
                         ),
+                        if (!isNurse &&
+                            selectedRecord.id != null &&
+                            selectedRecord.organizationId != null)
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: IconButton(
+                              tooltip: 'Acceso del paciente',
+                              icon: const Icon(Icons.settings_outlined),
+                              onPressed: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => PatientInvitationPage(
+                                    organizationId:
+                                        selectedRecord.organizationId!,
+                                    patientId: selectedRecord.id!,
+                                    patientName: selectedRecord.name,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
                         PatientIdentityPanel(patient: selectedRecord),
                         const SizedBox(height: 24),
                         const SectionHeading(
@@ -263,42 +285,39 @@ class _EmptyRecordState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 540),
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.all(28),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.folder_open_outlined,
-                    size: 52,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    'No hay un expediente seleccionado',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Busca un paciente por CURP o nombre para cargar su ficha desde Supabase.',
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 20),
-                  FilledButton.icon(
-                    onPressed: onSearch,
-                    icon: const Icon(Icons.search),
-                    label: const Text('Buscar paciente'),
-                  ),
-                ],
+    return FullWidthScroll(
+      maxWidth: 540,
+      centerVertically: true,
+      padding: const EdgeInsets.all(24),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.folder_open_outlined,
+                size: 52,
+                color: Theme.of(context).colorScheme.primary,
               ),
-            ),
+              const SizedBox(height: 14),
+              Text(
+                'No hay un expediente seleccionado',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Busca un paciente por CURP o nombre para cargar su ficha desde Supabase.',
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 20),
+              FilledButton.icon(
+                onPressed: onSearch,
+                icon: const Icon(Icons.search),
+                label: const Text('Buscar paciente'),
+              ),
+            ],
           ),
         ),
       ),

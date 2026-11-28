@@ -1,0 +1,10 @@
+project_id = "criph"
+
+[functions.nfc-pc-login]
+verify_jwt = false
+
+[functions.patient-activation]
+verify_jwt = true
+
+[functions.admin-staff-accounts]
+verify_jwt = true

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../../core/files/app_file_saver.dart';
 import '../../../admin/presentation/widgets/admin_options_menu.dart';
 import '../../../admin/presentation/pages/patient_management_page.dart';
 import '../../../medical_record/data/patient_repository.dart';
@@ -173,6 +174,12 @@ class _BackupAuditPageState extends State<BackupAuditPage> {
       );
       final fileName =
           'criph_respaldo_${timestamp.toIso8601String().replaceAll(':', '-')}.json';
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+        if (!mounted) return;
+        final saved = await saveAppFile(bytes, fileName, 'json');
+        if (saved && mounted) _message('Respaldo guardado.');
+        return;
+      }
       String? destination;
       if (_isWindows) {
         final initialPath = await file_system.defaultPrescriptionPath(fileName);

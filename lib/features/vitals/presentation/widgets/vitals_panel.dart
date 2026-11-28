@@ -26,8 +26,28 @@ class VitalsPanel extends StatelessWidget {
           spacing: 28,
           runSpacing: 18,
           children: [
+            SizedBox(
+              width: double.infinity,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Última medición: ${values.measuredAt.toLocal().day.toString().padLeft(2, '0')}/${values.measuredAt.toLocal().month.toString().padLeft(2, '0')}/${values.measuredAt.toLocal().year} ${values.measuredAt.toLocal().hour.toString().padLeft(2, '0')}:${values.measuredAt.toLocal().minute.toString().padLeft(2, '0')}',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  if (DateUtils.dateOnly(
+                    values.measuredAt.toLocal(),
+                  ).isBefore(DateUtils.dateOnly(DateTime.now())))
+                    const Text('Medición anterior'),
+                  Text('Registrada por: ${values.recordedByName}'),
+                ],
+              ),
+            ),
             _VitalValue(label: 'Peso', value: _number(values.weightKg, ' kg')),
-            _VitalValue(label: 'Estatura', value: _number(values.heightCm, ' cm')),
+            _VitalValue(
+              label: 'Estatura',
+              value: _number(values.heightCm, ' cm'),
+            ),
             _VitalValue(label: 'Presión arterial', value: values.bloodPressure),
             _VitalValue(
               label: 'Temperatura',
@@ -89,9 +109,8 @@ class VitalSignsHistoryPanel extends StatelessWidget {
                     Expanded(
                       child: Text(
                         timestamp,
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w700),
                       ),
                     ),
                   ],
@@ -196,9 +215,9 @@ class _VitalValue extends StatelessWidget {
           Text(label, style: Theme.of(context).textTheme.labelMedium),
           Text(
             value,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w600,
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
           ),
         ],
       ),

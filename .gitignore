@@ -57,3 +57,6 @@ supabase/.temp/
 key.properties
 *.pem
 *.key
+
+# Distribuciones Windows generadas
+/dist/

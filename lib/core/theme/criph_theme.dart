@@ -6,19 +6,24 @@ class CriphTheme {
   static const _azul = Color(0xFF124DA5);
   static const _fondo = Color(0xFFF2F3F5);
 
-  static ThemeData get light {
+  static final light = _build(highContrast: false);
+  static final highContrast = _build(highContrast: true);
+
+  static ThemeData _build({required bool highContrast}) {
+    final primary = highContrast ? const Color(0xFF002451) : _azul;
     final scheme = ColorScheme.fromSeed(
       seedColor: _azul,
-      primary: _azul,
+      primary: primary,
       surface: Colors.white,
+      contrastLevel: highContrast ? 1 : 0,
     );
 
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
-      scaffoldBackgroundColor: _fondo,
-      appBarTheme: const AppBarTheme(
-        backgroundColor: _azul,
+      scaffoldBackgroundColor: highContrast ? Colors.white : _fondo,
+      appBarTheme: AppBarTheme(
+        backgroundColor: primary,
         foregroundColor: Colors.white,
         centerTitle: false,
       ),

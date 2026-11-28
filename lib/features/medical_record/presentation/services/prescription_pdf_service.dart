@@ -4,6 +4,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../../models/patient_record.dart';
+import '../../models/biological_sex.dart';
 
 class PrescriptionPdfService {
   const PrescriptionPdfService();
@@ -75,7 +76,10 @@ class PrescriptionPdfService {
           _field('CURP', patient.curp),
           if (patient.age != null) _field('Edad', '${patient.age} años'),
           if (patient.biologicalSex != null)
-            _field('Sexo biológico', patient.biologicalSex!),
+            _field(
+              'Sexo biológico',
+              BiologicalSex.display(patient.biologicalSex),
+            ),
           if (patient.allergies.isNotEmpty)
             _field('Alergias registradas', patient.allergies.join('; ')),
           pw.SizedBox(height: 14),

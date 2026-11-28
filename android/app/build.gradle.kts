@@ -6,7 +6,7 @@ plugins {
 }
 
 android {
-    namespace = "com.example.aprendiendo_flutter"
+    namespace = "com.criph.portal"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -20,14 +20,35 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.aprendiendo_flutter"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
+        minSdk = maxOf(24, flutter.minSdkVersion)
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+    }
+
+    buildFeatures {
+        buildConfig = true
+    }
+
+    flavorDimensions += "edition"
+    productFlavors {
+        create("patient") {
+            dimension = "edition"
+            applicationId = "com.criph.portal"
+            buildConfigField("boolean", "PATIENT_EDITION", "true")
+        }
+        create("professional") {
+            dimension = "edition"
+            applicationId = "com.criph.profesional"
+            buildConfigField("boolean", "PATIENT_EDITION", "false")
+        }
+    }
+
+    signingConfigs.getByName("debug") {
+        val prototype = file("../.signing/prototype.keystore")
+        if (prototype.exists()) storeFile = prototype
     }
 
     buildTypes {

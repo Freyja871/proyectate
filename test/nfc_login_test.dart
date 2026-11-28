@@ -33,6 +33,25 @@ void main() {
     }
   });
 
+  testWidgets(
+    'El personal no tiene botones NFC y conserva el acceso con contraseña',
+    (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      await tester.pumpWidget(const MaterialApp(home: LoginPage()));
+      await tester.tap(find.text('Personal'));
+      await tester.pumpAndSettle();
+      expect(find.text('Iniciar con NFC'), findsNothing);
+      expect(find.text('Configurar NFC'), findsNothing);
+      expect(find.text('Iniciar sesión'), findsOneWidget);
+      await tester.tap(find.text('Paciente'));
+      await tester.pumpAndSettle();
+      expect(find.text('Iniciar con NFC'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      debugDefaultTargetPlatformOverride = null;
+    },
+  );
+
   testWidgets('password login precedes NFC login and NFC settings are last', (
     tester,
   ) async {
@@ -55,7 +74,7 @@ void main() {
     final nfcButton = tester.widget<OutlinedButton>(
       find.widgetWithText(OutlinedButton, 'Iniciar con NFC'),
     );
-    expect(nfcButton.onPressed, isNull);
+    expect(nfcButton.onPressed, isNotNull);
     final passwordButton = tester.widget<FilledButton>(
       find.widgetWithText(FilledButton, 'Iniciar sesión'),
     );

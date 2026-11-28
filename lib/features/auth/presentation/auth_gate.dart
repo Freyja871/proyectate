@@ -1,11 +1,13 @@
+import 'nfc_remote_login_page.dart';
+import '../../../core/widgets/full_width_scroll.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../admin/presentation/pages/patient_management_page.dart';
 import '../../medical_record/presentation/pages/medical_record_page.dart';
+import '../../patient_portal/presentation/pages/patient_home_page.dart';
 import '../data/nfc_access_controller.dart';
-import '../data/nfc_bridge_client.dart';
 import '../data/password_sign_in.dart';
 import 'nfc_access_page.dart';
 
@@ -105,7 +107,8 @@ class _AuthGateState extends State<AuthGate> {
             }
             if (membershipSnapshot.hasError) {
               return _AccessProblem(
-                message: 'No se pudo cargar el rol de tu cuenta. Revisa la conexión y vuelve a iniciar sesión.',
+                message:
+                    'No se pudo cargar el rol de tu cuenta. Revisa la conexión y vuelve a iniciar sesión.',
               );
             }
 
@@ -114,11 +117,25 @@ class _AuthGateState extends State<AuthGate> {
             final role = membership?['rol'] as String?;
             if (organizationId == null || role == null) {
               return const _AccessProblem(
-                message: 'Tu usuario no tiene una membresía activa con un rol asignado. Contacta a administración.',
+                message:
+                    'Tu usuario no tiene una membresía activa con un rol asignado. Contacta a administración.',
               );
             }
 
             switch (role.toLowerCase()) {
+              case 'paciente':
+                return PatientHomePage(
+                  key: ValueKey('patient.${user.id}.$organizationId'),
+                  organizationId: organizationId,
+                  onNfcSettings: NfcAccessController.supported
+                      ? () => Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => const NfcAccessPage(),
+                          ),
+                        )
+                      : null,
+                );
               case 'medico':
                 return const MedicalRecordPage();
               case 'enfermeria':
@@ -186,6 +203,7 @@ class _LoginPageState extends State<LoginPage> {
   final _passwordController = TextEditingController();
   bool _loading = false;
   bool _showPassword = false;
+  bool _patientAccess = true;
 
   @override
   void dispose() {
@@ -279,142 +297,161 @@ class _LoginPageState extends State<LoginPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: Card(
-              child: Padding(
-                padding: const EdgeInsets.all(28),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.local_hospital,
-                      size: 54,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'CRIPH',
-                      style: Theme.of(context).textTheme.headlineSmall
-                          ?.copyWith(fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 24),
-                    const Text('Acceso con correo y contraseña'),
-                    const SizedBox(height: 16),
-                    TextField(
-                      controller: _emailController,
-                      enabled: !_loading,
-                      keyboardType: TextInputType.emailAddress,
-                      textInputAction: TextInputAction.next,
-                      autofillHints: const [AutofillHints.username],
-                      autocorrect: false,
-                      decoration: const InputDecoration(
-                        labelText: 'Correo',
-                        prefixIcon: Icon(Icons.email_outlined),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    TextField(
-                      controller: _passwordController,
-                      enabled: !_loading,
-                      keyboardType: TextInputType.visiblePassword,
-                      textInputAction: TextInputAction.done,
-                      obscureText: !_showPassword,
-                      autocorrect: false,
-                      enableSuggestions: false,
-                      smartDashesType: SmartDashesType.disabled,
-                      smartQuotesType: SmartQuotesType.disabled,
-                      autofillHints: const [AutofillHints.password],
-                      onSubmitted: (_) => _signIn(),
-                      decoration: InputDecoration(
-                        labelText: 'Contraseña',
-                        prefixIcon: const Icon(Icons.lock_outline),
-                        suffixIcon: IconButton(
-                          tooltip: _showPassword
-                              ? 'Ocultar contraseña'
-                              : 'Mostrar contraseña',
-                          onPressed: () =>
-                              setState(() => _showPassword = !_showPassword),
-                          icon: Icon(
-                            _showPassword
-                                ? Icons.visibility_off
-                                : Icons.visibility,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton(
-                        onPressed: _loading ? null : _signIn,
-                        child: Text(
-                          _loading ? 'Ingresando...' : 'Iniciar sesión',
-                        ),
-                      ),
-                    ),
-                    if (NfcAccessController.supported)
-                      ListenableBuilder(
-                        listenable: NfcAccessController.instance,
-                        builder: (context, _) {
-                          final nfc = NfcAccessController.instance;
-                          return Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const SizedBox(height: 16),
-                              const Divider(),
-                              const Text('Acceso NFC (opcional)'),
-                              const SizedBox(height: 8),
-                              OutlinedButton.icon(
-                                onPressed: _loading || !nfc.canLock
-                                    ? null
-                                    : () {
-                                        try {
-                                          nfc.beginNfcLogin();
-                                        } on NfcBridgeException catch (error) {
-                                          ScaffoldMessenger.of(context)
-                                            ..clearSnackBars()
-                                            ..showSnackBar(
-                                              SnackBar(
-                                                content: Text(error.message),
-                                              ),
-                                            );
-                                        }
-                                      },
-                                icon: const Icon(Icons.nfc),
-                                label: const Text('Iniciar con NFC'),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                !nfc.paired
-                                    ? 'Puedes iniciar sesión con correo y contraseña sin vincular una tarjeta.'
-                                    : !nfc.canLock
-                                    ? 'Inicia sesión con correo y contraseña para reactivar tu tarjeta.'
-                                    : 'También puedes entrar con tu tarjeta vinculada.',
-                                textAlign: TextAlign.center,
-                              ),
-                              const SizedBox(height: 16),
-                              TextButton.icon(
-                                onPressed: _loading
-                                    ? null
-                                    : () => Navigator.of(context).push(
-                                        MaterialPageRoute<void>(
-                                          builder: (_) => const NfcAccessPage(),
-                                        ),
-                                      ),
-                                icon: const Icon(Icons.settings_outlined),
-                                label: const Text('Configurar NFC'),
-                              ),
-                            ],
-                          );
-                        },
-                      ),
-                  ],
+      body: FullWidthScroll(
+        maxWidth: 420,
+        centerVertically: true,
+        padding: const EdgeInsets.all(24),
+        child: Card(
+          child: Padding(
+            padding: const EdgeInsets.all(28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(20),
+                  child: Image.asset(
+                    'assets/branding/criph_cat.png',
+                    width: 112,
+                    height: 112,
+                    fit: BoxFit.cover,
+                    semanticLabel: 'Logo de CRIPH, gato sobre el césped',
+                  ),
                 ),
-              ),
+                const SizedBox(height: 12),
+                Text(
+                  'CRIPH',
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                SegmentedButton<bool>(
+                  segments: const [
+                    ButtonSegment(value: true, label: Text('Paciente')),
+                    ButtonSegment(value: false, label: Text('Personal')),
+                  ],
+                  selected: {_patientAccess},
+                  onSelectionChanged: _loading
+                      ? null
+                      : (value) =>
+                            setState(() => _patientAccess = value.single),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  _patientAccess
+                      ? 'Acceso de pacientes'
+                      : 'Personal: correo y contraseña',
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: _emailController,
+                  enabled: !_loading,
+                  keyboardType: TextInputType.emailAddress,
+                  textInputAction: TextInputAction.next,
+                  autofillHints: const [AutofillHints.username],
+                  autocorrect: false,
+                  decoration: const InputDecoration(
+                    labelText: 'Correo',
+                    prefixIcon: Icon(Icons.email_outlined),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: _passwordController,
+                  enabled: !_loading,
+                  keyboardType: TextInputType.visiblePassword,
+                  textInputAction: TextInputAction.done,
+                  obscureText: !_showPassword,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  smartDashesType: SmartDashesType.disabled,
+                  smartQuotesType: SmartQuotesType.disabled,
+                  autofillHints: const [AutofillHints.password],
+                  onSubmitted: (_) => _signIn(),
+                  decoration: InputDecoration(
+                    labelText: 'Contraseña',
+                    prefixIcon: const Icon(Icons.lock_outline),
+                    suffixIcon: IconButton(
+                      tooltip: _showPassword
+                          ? 'Ocultar contraseña'
+                          : 'Mostrar contraseña',
+                      onPressed: () =>
+                          setState(() => _showPassword = !_showPassword),
+                      icon: Icon(
+                        _showPassword ? Icons.visibility_off : Icons.visibility,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: _loading ? null : _signIn,
+                    child: Text(_loading ? 'Ingresando...' : 'Iniciar sesión'),
+                  ),
+                ),
+                if (_patientAccess && NfcAccessController.supported)
+                  ListenableBuilder(
+                    listenable: NfcAccessController.instance,
+                    builder: (context, _) {
+                      final nfc = NfcAccessController.instance;
+                      return Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const SizedBox(height: 16),
+                          const Divider(),
+                          const Text('Acceso NFC para pacientes (opcional)'),
+                          const SizedBox(height: 8),
+                          OutlinedButton.icon(
+                            onPressed: _loading
+                                ? null
+                                : () async {
+                                    final signedIn = widget.onSignedIn;
+                                    final success = await Navigator.of(context)
+                                        .push<bool>(
+                                          MaterialPageRoute(
+                                            builder: (_) => NfcRemoteLoginPage(
+                                              email: _emailController.text
+                                                  .trim(),
+                                            ),
+                                          ),
+                                        );
+                                    if (success == true) {
+                                      signedIn?.call();
+                                      NfcAccessController.instance
+                                          .passwordAuthenticated();
+                                    }
+                                  },
+                            icon: const Icon(Icons.nfc),
+                            label: const Text('Iniciar con NFC'),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            !nfc.paired
+                                ? 'Puedes iniciar sesión con correo y contraseña sin vincular una tarjeta.'
+                                : !nfc.canLock
+                                ? 'También puedes autorizar el acceso desde la app NFC de tu celular.'
+                                : 'También puedes entrar con tu tarjeta vinculada.',
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 16),
+                          TextButton.icon(
+                            onPressed: _loading
+                                ? null
+                                : () => Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => const NfcAccessPage(),
+                                    ),
+                                  ),
+                            icon: const Icon(Icons.settings_outlined),
+                            label: const Text('Configurar NFC'),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+              ],
             ),
           ),
         ),
