@@ -4,12 +4,12 @@ El código principal de Windows es `lib/main.dart`. Android conserva los puntos 
 
 ## Abrir
 
-Ejecutar `Abrir CRIPH.cmd` desde la raíz. Abre `dist/CRIPH-Escritorio/CRIPH.exe` junto con sus DLL y carpeta data. No mover solo el EXE.
+Ejecutar `Abrir CRIPH.cmd` desde `apps/criph`. Abre `dist/CRIPH-Escritorio/CRIPH.exe` junto con sus DLL y carpeta data. No mover solo el EXE.
 
 Para ejecutar desde Visual Studio Code:
 
 ```powershell
-cd C:\TrabajosFlutter\APPCRIPH
+cd apps/criph
 flutter run -d windows -t lib/main.dart
 ```
 
